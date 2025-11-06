@@ -1,0 +1,218 @@
+from __future__ import annotations
+
+from typing import Any, Dict, List, Optional, Sequence
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class IngestRequest(BaseModel):
+    paths: Sequence[str] = Field(..., description="Glob patterns or explicit paths to ingest.")
+    embedding_provider: str | None = Field(default=None)
+    chunk_size: int | None = Field(default=None)
+    chunk_overlap: int | None = Field(default=None)
+
+
+class FileIngestResult(BaseModel):
+    filename: str
+    mime_type: str = Field(..., alias="mimeType")
+    added: int
+    error: Optional[str] = None
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class DeltaFileIngestResult(BaseModel):
+    """Delta-aware per-file ingest result."""
+
+    filename: str
+    doc_id: str = Field(..., alias="docId")
+    added: int
+    updated: int
+    deleted: int
+    unchanged: int
+    error: Optional[str] = None
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class IngestResponse(BaseModel):
+    added: int = Field(..., alias="added")
+    vector_dim: int = Field(..., alias="vectorDim")
+    collection: str
+    duration_ms: int = Field(..., alias="durationMs")
+    files: List[FileIngestResult] = Field(default_factory=list)
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class DeltaIngestResponse(BaseModel):
+    """Delta-aware ingestion response with per-file summaries."""
+
+    files: List[DeltaFileIngestResult]
+    vector_dim: int = Field(..., alias="vectorDim")
+    collection: str
+    duration_ms: int = Field(..., alias="durationMs")
+    total_added: int = Field(..., alias="totalAdded")
+    total_updated: int = Field(..., alias="totalUpdated")
+    total_deleted: int = Field(..., alias="totalDeleted")
+    total_unchanged: int = Field(..., alias="totalUnchanged")
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class QueryRequest(BaseModel):
+    question: str
+    top_k: int | None = Field(default=None, alias="topK")
+    filters: Optional[Dict[str, Any]] = None
+    session_id: Optional[str] = Field(default=None, alias="sessionId")
+    embedding_provider: str | None = Field(default=None)
+    llm_provider: str | None = Field(default=None)
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class Citation(BaseModel):
+    id: str
+    source: Optional[str] = None
+
+
+class RetrievedChunk(BaseModel):
+    id: str
+    text: str
+    score: float
+    metadata: Dict[str, Any]
+
+
+class Usage(BaseModel):
+    prompt_tokens: Optional[int] = Field(default=None, alias="promptTokens")
+    completion_tokens: Optional[int] = Field(default=None, alias="completionTokens")
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class QueryResponseMeta(BaseModel):
+    rerank_provider: Optional[str] = Field(default=None, alias="rerankProvider")
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class QueryResponse(BaseModel):
+    answer: str
+    citations: List[Citation]
+    snippets: List[RetrievedChunk]
+    usage: Optional[Usage] = None
+    meta: Optional[QueryResponseMeta] = None
+    model_config = ConfigDict(populate_by_name=True)
+
+
+# Admin API Schemas
+
+
+class CollectionInfo(BaseModel):
+    """Basic collection information."""
+
+    name: str
+    vectors_count: int = Field(..., alias="vectorsCount")
+    status: str
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class FlushCollectionRequest(BaseModel):
+    """Request to flush a collection."""
+
+    collection: Optional[str] = None
+
+
+class FlushCollectionResponse(BaseModel):
+    """Response from flush operation."""
+
+    collection: str
+    deleted: int
+
+
+class DeleteCollectionResponse(BaseModel):
+    """Response from delete collection operation."""
+
+    name: str
+    deleted: bool
+
+
+class RecreateCollectionResponse(BaseModel):
+    """Response from recreate collection operation."""
+
+    name: str
+    recreated: bool
+    vector_dim: int = Field(..., alias="vectorDim")
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class CollectionStatsResponse(BaseModel):
+    """Detailed collection statistics."""
+
+    name: str
+    vectors_count: int = Field(..., alias="vectorsCount")
+    indexed_vectors_count: Optional[int] = Field(None, alias="indexedVectorsCount")
+    points_count: Optional[int] = Field(None, alias="pointsCount")
+    segments_count: Optional[int] = Field(None, alias="segmentsCount")
+    status: str
+    optimizer_status: Optional[str] = Field(None, alias="optimizerStatus")
+    vector_dim: Optional[int] = Field(None, alias="vectorDim")
+    distance: Optional[str] = None
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class DebugQueryRequest(BaseModel):
+    """Request for debug search."""
+
+    query: str
+    top_k: int = Field(default=5, alias="topK")
+    filters: Optional[Dict[str, Any]] = None
+    include_payload: bool = Field(default=True, alias="includePayload")
+    include_vector: bool = Field(default=False, alias="includeVector")
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class DebugQueryResultItem(BaseModel):
+    """Single result item from debug search."""
+
+    id: str
+    score: float
+    payload: Optional[Dict[str, Any]] = None
+    vector: Optional[List[float]] = None
+
+
+class DebugQueryResponse(BaseModel):
+    """Response from debug query."""
+
+    items: List[DebugQueryResultItem]
+    took_ms: int = Field(..., alias="tookMs")
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class PointListItem(BaseModel):
+    """Single point in list response."""
+
+    id: str
+    payload: Dict[str, Any]
+    vector_length: Optional[int] = Field(None, alias="vectorLength")
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class ListPointsResponse(BaseModel):
+    """Response from list points endpoint."""
+
+    points: List[PointListItem]
+    total: int
+    limit: int
+    offset: int
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class DeleteDocResponse(BaseModel):
+    """Response from delete document operation."""
+
+    doc_id: str = Field(..., alias="docId")
+    deleted: int
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class PointDetailResponse(BaseModel):
+    """Detailed point response."""
+
+    id: str
+    payload: Dict[str, Any]
+    vector: Optional[List[float]] = None
+    model_config = ConfigDict(populate_by_name=True)

@@ -1,0 +1,269 @@
+from __future__ import annotations
+
+import time
+from collections import defaultdict
+from typing import Any, Dict, List, Sequence
+
+from config.settings import Settings, get_settings
+from embeddings.base import Embeddings
+from embeddings.openai_embedder import OpenAIEmbedder
+from llm.base import LLM
+from llm.mistral_llm import MistralLLM
+from llm.openai_llm import OpenAILLM
+from pipeline.errors import QueryPipelineError
+from prompting.builders import build_messages
+from retrieval.reranker import (
+    RerankError,
+    RerankTimeout,
+    build_reranker,
+    score_with_timeout,
+    truncate_passage,
+)
+from retrieval.retriever import RetrievedChunk, Retriever
+from utils.logging import get_logger
+from vectorstore.errors import VectorStoreConnectionError, VectorStoreError
+from vectorstore.qdrant_store import QdrantVectorStore
+
+LOGGER = get_logger("query")
+
+
+def _instantiate_embeddings(provider: str) -> Embeddings:
+    if provider == "openai":
+        return OpenAIEmbedder()
+    if provider in {"hf", "huggingface"}:
+        from embeddings.hf_embedder import HuggingFaceEmbedder
+
+        return HuggingFaceEmbedder()
+    raise ValueError(f"Unsupported embedding provider: {provider}")
+
+
+def _instantiate_llm(provider: str) -> LLM:
+    if provider == "openai":
+        return OpenAILLM()
+    if provider == "mistral":
+        return MistralLLM()
+    raise ValueError(f"Unsupported LLM provider: {provider}")
+
+
+def run_query_pipeline(
+    question: str,
+    *,
+    top_k: int | None = None,
+    filters: Dict[str, Any] | None = None,
+    embedding_provider: str | None = None,
+    llm_provider: str | None = None,
+    session_id: str | None = None,  # noqa: ARG001 - reserved for future use
+) -> Dict[str, object]:
+    settings = get_settings()
+    top_k_target = top_k or settings.default_top_k
+
+    vector_store = QdrantVectorStore()
+    embeddings = _instantiate_embeddings(embedding_provider or settings.embedding_provider)
+
+    ann_k = top_k_target
+    if settings.rerank_enabled:
+        ann_k = max(top_k_target, settings.rerank_ann_k)
+
+    retriever = Retriever(
+        embeddings=embeddings,
+        vector_store=vector_store,
+        top_k=ann_k,
+    )
+    ann_start = time.perf_counter()
+    try:
+        chunks = retriever.retrieve(question, filters=filters, limit=ann_k)
+    except (VectorStoreConnectionError, VectorStoreError) as exc:
+        raise QueryPipelineError(f"Failed to retrieve context: {exc}") from exc
+    ann_latency_ms = round((time.perf_counter() - ann_start) * 1000, 2)
+    LOGGER.info("Retrieved %d chunks (limit=%d)", len(chunks), ann_k)
+
+    metrics: Dict[str, Any] = {
+        "ann_k": len(chunks),
+        "ann_latency_ms": ann_latency_ms,
+        "rerank_provider": settings.rerank_provider,
+        "rerank_enabled": False,
+        "skipped_reason": None,
+    }
+
+    rerank_scores: Dict[str, float] | None = None
+    if settings.rerank_enabled:
+        final_target = min(top_k_target, settings.rerank_top_k)
+        chunks, rerank_scores, rerank_info = _run_rerank(
+            question,
+            chunks,
+            settings=settings,
+            final_target=final_target,
+            fallback_target=top_k_target,
+        )
+        metrics.update(rerank_info)
+    else:
+        chunks = chunks[: min(top_k_target, len(chunks))]
+        metrics["skipped_reason"] = "provider_none"
+
+    metrics["final_k"] = len(chunks)
+    LOGGER.info(
+        "Query metrics: rerank_enabled=%s provider=%s ann_k=%s final_k=%s ann_latency_ms=%.2f rerank_latency_ms=%s skipped=%s",
+        metrics.get("rerank_enabled"),
+        metrics.get("rerank_provider"),
+        metrics.get("ann_k"),
+        metrics.get("final_k"),
+        metrics.get("ann_latency_ms"),
+        metrics.get("rerank_latency_ms"),
+        metrics.get("skipped_reason"),
+    )
+
+    if rerank_scores:
+        for chunk in chunks:
+            score = rerank_scores.get(chunk["id"])
+            if score is not None:
+                chunk.setdefault("metadata", {})["rerank_score"] = score
+
+    if settings.debug and chunks:
+        debug_payload = {k: v for k, v in metrics.items() if k not in {"ann_k", "ann_latency_ms"}}
+        if rerank_scores:
+            debug_payload["top_scores"] = sorted(rerank_scores.values(), reverse=True)[:3]
+        chunks[0].setdefault("metadata", {})["rerank_debug"] = debug_payload
+
+    llm = _instantiate_llm(llm_provider or settings.llm_provider)
+    messages = build_messages(question, chunks)
+    LOGGER.info("Generating answer using %s", llm.__class__.__name__)
+    try:
+        answer = llm.generate(messages)
+    except Exception as exc:
+        LOGGER.exception("LLM generation failed")
+        raise QueryPipelineError(f"Failed to generate answer: {exc}") from exc
+
+    citations = _build_citations(chunks)
+    return {
+        "answer": answer,
+        "citations": citations,
+        "snippets": chunks,
+    }
+
+
+def _run_rerank(
+    question: str,
+    chunks: List[RetrievedChunk],
+    *,
+    settings: Settings,
+    final_target: int,
+    fallback_target: int,
+) -> tuple[List[RetrievedChunk], Dict[str, float], Dict[str, Any]]:
+    metrics: Dict[str, Any] = {
+        "rerank_enabled": False,
+        "rerank_latency_ms": None,
+        "skipped_reason": None,
+    }
+    if not chunks:
+        return chunks, {}, metrics
+
+    if _count_query_tokens(question) < settings.rerank_min_query_tokens:
+        metrics["skipped_reason"] = "short_query"
+        return chunks[: min(fallback_target, len(chunks))], {}, metrics
+
+    try:
+        reranker = build_reranker(settings)
+    except NotImplementedError as exc:
+        metrics["skipped_reason"] = f"not_implemented:{settings.rerank_provider}"
+        LOGGER.warning("%s. Falling back to ANN ordering.", exc)
+        return chunks[: min(fallback_target, len(chunks))], {}, metrics
+    except RerankError as exc:
+        metrics["skipped_reason"] = "init_error"
+        LOGGER.error("Failed to initialize reranker (%s): %s", settings.rerank_provider, exc)
+        return chunks[: min(fallback_target, len(chunks))], {}, metrics
+
+    truncated_texts = [
+        truncate_passage(chunk["text"], settings.rerank_max_chars_per_chunk) for chunk in chunks
+    ]
+    scores: List[float] = []
+    start = time.perf_counter()
+    total_timeout = settings.rerank_timeout_ms / 1000.0
+
+    try:
+        for idx in range(0, len(truncated_texts), settings.rerank_batch_size):
+            elapsed = time.perf_counter() - start
+            remaining = total_timeout - elapsed
+            if remaining <= 0:
+                raise RerankTimeout(f"Reranking timed out after {settings.rerank_timeout_ms}ms")
+            batch = truncated_texts[idx : idx + settings.rerank_batch_size]
+            batch_scores = score_with_timeout(
+                reranker,
+                question,
+                batch,
+                timeout_seconds=remaining,
+            )
+            if len(batch_scores) != len(batch):
+                raise RerankError(
+                    f"Reranker returned {len(batch_scores)} scores for batch of size {len(batch)}."
+                )
+            scores.extend(float(score) for score in batch_scores)
+    except RerankTimeout as exc:
+        metrics["skipped_reason"] = "timeout"
+        LOGGER.warning("Rerank timed out: %s. Falling back to ANN ordering.", exc)
+        return chunks[: min(fallback_target, len(chunks))], {}, metrics
+    except RerankError as exc:
+        metrics["skipped_reason"] = "error"
+        LOGGER.error("Rerank failed: %s. Falling back to ANN ordering.", exc)
+        return chunks[: min(fallback_target, len(chunks))], {}, metrics
+    except Exception as exc:  # pragma: no cover - unexpected
+        metrics["skipped_reason"] = "exception"
+        LOGGER.exception("Unexpected rerank error: %s", exc)
+        return chunks[: min(fallback_target, len(chunks))], {}, metrics
+
+    metrics["rerank_enabled"] = True
+    metrics["rerank_latency_ms"] = round((time.perf_counter() - start) * 1000, 2)
+
+    scored_chunks = list(zip(chunks, scores))
+    scored_chunks.sort(key=lambda item: item[1], reverse=True)
+    scored_chunks = _apply_diversity(scored_chunks, settings.rerank_diversity_per_doc)
+    limit = min(final_target, len(scored_chunks))
+    scored_chunks = scored_chunks[:limit]
+
+    score_map = {chunk["id"]: float(score) for chunk, score in scored_chunks}
+    final_chunks = [chunk for chunk, _ in scored_chunks]
+    return final_chunks, score_map, metrics
+
+
+def _apply_diversity(
+    scored_chunks: Sequence[tuple[RetrievedChunk, float]],
+    limit_per_doc: int,
+) -> List[tuple[RetrievedChunk, float]]:
+    if limit_per_doc <= 0:
+        return list(scored_chunks)
+    counts: Dict[str, int] = defaultdict(int)
+    filtered: List[tuple[RetrievedChunk, float]] = []
+    for chunk, score in scored_chunks:
+        metadata = chunk.get("metadata", {})
+        doc_id = str(
+            metadata.get("doc_id")
+            or metadata.get("document_id")
+            or metadata.get("source")
+            or chunk["id"]
+        )
+        if counts[doc_id] >= limit_per_doc:
+            continue
+        counts[doc_id] += 1
+        filtered.append((chunk, score))
+    return filtered
+
+
+def _count_query_tokens(query: str) -> int:
+    return len(query.strip().split())
+
+
+def _build_citations(chunks: Sequence[dict[str, object]]) -> List[dict[str, str]]:
+    citations: List[dict[str, str]] = []
+    for chunk in chunks:
+        metadata = chunk.get("metadata", {})
+        if not isinstance(metadata, dict):
+            continue
+        doc_id = str(metadata.get("doc_id", chunk.get("id", "unknown")))
+        source = metadata.get("name") or metadata.get("source_path")
+        citation: dict[str, str] = {"id": doc_id}
+        if source:
+            citation["source"] = str(source)
+        citations.append(citation)
+    return citations
+
+
+__all__ = ["run_query_pipeline"]

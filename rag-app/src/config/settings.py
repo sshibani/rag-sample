@@ -1,0 +1,147 @@
+from __future__ import annotations
+
+import os
+import warnings
+from functools import lru_cache
+from pathlib import Path
+from typing import Literal, Mapping, Optional
+
+from dotenv import load_dotenv
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from utils.logging import get_logger
+
+
+LOGGER = get_logger("config")
+_ENV_PATH = Path(__file__).resolve().parents[2] / ".env"
+if _ENV_PATH.exists():
+    load_dotenv(_ENV_PATH)
+else:
+    load_dotenv()
+
+
+def _is_truthy(value: str) -> bool:
+    return value.lower() in {"1", "true", "yes", "on"}
+
+
+def _prepare_environment(env: Mapping[str, str]) -> dict[str, str]:
+    prepared: dict[str, str] = dict(env)
+    legacy_flag = prepared.get("QDRANT_USE_GRPC")
+    mode = prepared.get("QDRANT_MODE")
+
+    if legacy_flag is not None and mode is None:
+        if _is_truthy(legacy_flag):
+            LOGGER.warning("QDRANT_USE_GRPC is deprecated; treating as QDRANT_MODE=grpc.")
+            prepared["QDRANT_MODE"] = "grpc"
+        else:
+            LOGGER.warning("QDRANT_USE_GRPC is deprecated; defaulting to REST mode.")
+
+    if prepared.get("QDRANT_GRPC_PORT") and prepared.get("QDRANT_MODE") is None:
+        LOGGER.warning(
+            "QDRANT_GRPC_PORT is set but QDRANT_MODE is not. "
+            "REST mode will be used; set QDRANT_MODE=grpc to activate gRPC."
+        )
+
+    provider = prepared.get("RERANK_PROVIDER")
+    if provider is not None:
+        normalized = provider.strip().lower()
+        prepared["RERANK_PROVIDER"] = normalized or "none"
+
+    return prepared
+
+
+class Settings(BaseModel):
+    openai_api_key: Optional[str] = Field(default=None, alias="OPENAI_API_KEY")
+
+    qdrant_mode: Literal["rest", "grpc"] = Field(default="rest", alias="QDRANT_MODE")
+    qdrant_host: str = Field(default="localhost", alias="QDRANT_HOST")
+    qdrant_http_port: int = Field(default=6333, alias="QDRANT_HTTP_PORT", ge=1, le=65535)
+    qdrant_grpc_port: int = Field(default=6334, alias="QDRANT_GRPC_PORT", ge=1, le=65535)
+    qdrant_tls: bool = Field(default=False, alias="QDRANT_TLS")
+    qdrant_collection: str = Field(default="docs", alias="QDRANT_COLLECTION")
+    qdrant_api_key: Optional[str] = Field(default=None, alias="QDRANT_API_KEY")
+
+    embedding_provider: str = Field(default="openai", alias="EMBEDDING_PROVIDER")
+    embedding_model: str = Field(default="text-embedding-3-small", alias="EMBEDDING_MODEL")
+
+    llm_provider: str = Field(default="openai", alias="LLM_PROVIDER")
+    llm_model: str = Field(default="gpt-4o-mini", alias="LLM_MODEL")
+    llm_temperature: float = Field(default=0.1, alias="LLM_TEMPERATURE")
+
+    chunk_size: int = Field(default=800, alias="CHUNK_SIZE")
+    chunk_overlap: int = Field(default=120, alias="CHUNK_OVERLAP")
+    default_top_k: int = Field(default=5, alias="DEFAULT_TOP_K")
+
+    debug: bool = Field(default=False, alias="DEBUG")
+    admin_api_enabled: bool = Field(default=True, alias="ADMIN_API_ENABLED")
+    rerank_provider: Literal["none", "bge", "cohere", "jina", "voyage", "llm"] = Field(
+        default="none", alias="RERANK_PROVIDER"
+    )
+    rerank_ann_k: int = Field(default=32, alias="RERANK_ANN_K", ge=1)
+    rerank_top_k: int = Field(default=6, alias="RERANK_TOP_K", ge=1)
+    rerank_batch_size: int = Field(default=16, alias="RERANK_BATCH_SIZE", ge=1)
+    rerank_timeout_ms: int = Field(default=1500, alias="RERANK_TIMEOUT_MS", ge=100)
+    rerank_min_query_tokens: int = Field(default=2, alias="RERANK_MIN_QUERY_TOKENS", ge=0)
+    rerank_max_chars_per_chunk: int = Field(default=2000, alias="RERANK_MAX_CHARS_PER_CHUNK", ge=100)
+    rerank_diversity_per_doc: int = Field(default=3, alias="RERANK_DIVERSITY_PER_DOC", ge=0)
+    cohere_api_key: Optional[str] = Field(default=None, alias="COHERE_API_KEY")
+    jina_api_key: Optional[str] = Field(default=None, alias="JINA_API_KEY")
+    voyage_api_key: Optional[str] = Field(default=None, alias="VOYAGE_API_KEY")
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    @model_validator(mode="after")
+    def _validate_tls(self) -> "Settings":
+        if self.qdrant_mode == "rest" and self.qdrant_tls and not self.qdrant_rest_url.startswith("https://"):
+            raise ValueError("QDRANT_TLS=true requires HTTPS; unable to construct secure REST URL.")
+        if self.rerank_top_k > self.rerank_ann_k:
+            raise ValueError("RERANK_TOP_K cannot exceed RERANK_ANN_K.")
+        return self
+
+    @property
+    def qdrant_rest_url(self) -> str:
+        scheme = "https" if self.qdrant_tls else "http"
+        return f"{scheme}://{self.qdrant_host}:{self.qdrant_http_port}"
+
+    @property
+    def qdrant_is_grpc(self) -> bool:
+        return self.qdrant_mode == "grpc"
+
+    @property
+    def rerank_enabled(self) -> bool:
+        return self.rerank_provider != "none"
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    """Return cached Settings instance."""
+    load_dotenv(_ENV_PATH, override=False)
+    prepared = _prepare_environment(os.environ)
+    try:
+        return Settings(**prepared)
+    except Exception as exc:  # pragma: no cover - initialization failure
+        LOGGER.error("Failed to load settings: %s", exc, exc_info=True)
+        raise
+
+
+def validate_qdrant_config(settings: Settings | None = None) -> None:
+    """Validate Qdrant-specific configuration."""
+    settings = settings or get_settings()
+    errors: list[str] = []
+
+    if settings.qdrant_mode == "rest":
+        if settings.qdrant_http_port is None:
+            errors.append("REST mode requires QDRANT_HTTP_PORT.")
+    else:
+        if settings.qdrant_grpc_port is None:
+            errors.append("gRPC mode requires QDRANT_GRPC_PORT.")
+
+    if settings.qdrant_tls and settings.qdrant_mode == "grpc":
+        warnings.warn(
+            "QDRANT_TLS=true with gRPC mode assumes the server exposes TLS-enabled gRPC port.",
+            RuntimeWarning,
+            stacklevel=2,
+        )
+
+    if errors:
+        raise ValueError(" | ".join(errors))
