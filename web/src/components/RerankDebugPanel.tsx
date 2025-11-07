@@ -12,7 +12,7 @@ export default function RerankDebugPanel({ response }: RerankDebugPanelProps) {
   const [isOpen, setIsOpen] = useState(false);
 
   const provider = getRerankProvider(response);
-  const snippetsWithRerank = response.snippets
+  const snippetsWithRerank = (response.snippets || [])
     .map((chunk, idx) => ({
       index: idx + 1,
       score: getRerankScore(chunk),
@@ -25,7 +25,7 @@ export default function RerankDebugPanel({ response }: RerankDebugPanelProps) {
   }
 
   return (
-    <div className="mt-3 border-t border-slate-700 pt-3">
+    <div className="mt-3 border-t border-gray-300 dark:border-slate-700 pt-3">
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
@@ -38,28 +38,28 @@ export default function RerankDebugPanel({ response }: RerankDebugPanelProps) {
       {isOpen && (
         <div className="mt-3 space-y-3">
           {provider && (
-            <div className="text-xs text-slate-400">
-              <span className="font-semibold text-slate-300">Provider:</span> {provider}
+            <div className="text-xs text-gray-600 dark:text-slate-400">
+              <span className="font-semibold text-gray-700 dark:text-slate-300">Provider:</span> {provider}
             </div>
           )}
 
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
-                <tr className="border-b border-slate-700 text-left">
-                  <th className="pb-2 pr-4 font-semibold text-slate-300">#</th>
-                  <th className="pb-2 pr-4 font-semibold text-slate-300">Rerank Score</th>
-                  <th className="pb-2 font-semibold text-slate-300">Text Preview</th>
+                <tr className="border-b border-gray-300 dark:border-slate-700 text-left">
+                  <th className="pb-2 pr-4 font-semibold text-gray-700 dark:text-slate-300">#</th>
+                  <th className="pb-2 pr-4 font-semibold text-gray-700 dark:text-slate-300">Rerank Score</th>
+                  <th className="pb-2 font-semibold text-gray-700 dark:text-slate-300">Text Preview</th>
                 </tr>
               </thead>
               <tbody>
                 {snippetsWithRerank.map((item) => (
-                  <tr key={item.index} className="border-b border-slate-800">
-                    <td className="py-2 pr-4 text-slate-400">{item.index}</td>
+                  <tr key={item.index} className="border-b border-gray-200 dark:border-slate-800">
+                    <td className="py-2 pr-4 text-gray-600 dark:text-slate-400">{item.index}</td>
                     <td className="py-2 pr-4 font-mono text-purple-300">
                       {item.score !== null ? item.score.toFixed(4) : 'N/A'}
                     </td>
-                    <td className="py-2 text-slate-300">{item.text}</td>
+                    <td className="py-2 text-gray-700 dark:text-slate-300">{item.text}</td>
                   </tr>
                 ))}
               </tbody>

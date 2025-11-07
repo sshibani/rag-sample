@@ -80,7 +80,7 @@ export default function AdminDocsBrowser({
     }
   };
 
-  const totalPages = data ? Math.ceil(data.total / limit) : 0;
+  const totalPages = data && data.total ? Math.ceil(data.total / limit) : 0;
   const currentPage = Math.floor(offset / limit) + 1;
 
   const goToPage = (page: number) => {
@@ -89,20 +89,20 @@ export default function AdminDocsBrowser({
 
   // Get unique doc_ids from the current page
   const uniqueDocIds = data
-    ? Array.from(new Set(data.points.map((p) => p.payload.doc_id as string).filter(Boolean)))
+    ? Array.from(new Set(data.points.map((p) => p.payload?.doc_id as string).filter(Boolean)))
     : [];
 
   return (
-    <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-6">
-      <h3 className="text-lg font-medium text-slate-200">Documents Browser</h3>
-      <p className="mt-1 text-xs text-slate-500">
+    <div className="rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50/50 dark:bg-slate-900/40 p-6">
+      <h3 className="text-lg font-medium text-gray-800 dark:text-slate-200">Documents Browser</h3>
+      <p className="mt-1 text-xs text-gray-500 dark:text-slate-500">
         Browse and manage documents in the vector store
       </p>
 
       {/* Filter Controls */}
       <div className="mt-6 flex flex-wrap items-end gap-3">
         <div className="flex-1 min-w-[200px]">
-          <label htmlFor="doc-id-filter" className="block text-sm font-medium text-slate-300">
+          <label htmlFor="doc-id-filter" className="block text-sm font-medium text-gray-700 dark:text-slate-300">
             Filter by doc_id
           </label>
           <input
@@ -112,11 +112,11 @@ export default function AdminDocsBrowser({
             onChange={(e) => setDocIdFilter(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && handleFilter()}
             placeholder="Optional: enter doc_id..."
-            className="mt-2 w-full rounded border border-slate-700 bg-slate-950/60 px-3 py-2 text-sm text-slate-100 focus:border-sky-500 focus:outline-none"
+            className="mt-2 w-full rounded border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-950/60 px-3 py-2 text-sm text-gray-900 dark:text-slate-100 focus:border-sky-500 focus:outline-none"
           />
         </div>
         <div className="w-32">
-          <label htmlFor="limit" className="block text-sm font-medium text-slate-300">
+          <label htmlFor="limit" className="block text-sm font-medium text-gray-700 dark:text-slate-300">
             Limit
           </label>
           <select
@@ -126,7 +126,7 @@ export default function AdminDocsBrowser({
               setLimit(Number(e.target.value));
               setOffset(0);
             }}
-            className="mt-2 w-full rounded border border-slate-700 bg-slate-950/60 px-3 py-2 text-sm text-slate-100 focus:border-sky-500 focus:outline-none"
+            className="mt-2 w-full rounded border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-950/60 px-3 py-2 text-sm text-gray-900 dark:text-slate-100 focus:border-sky-500 focus:outline-none"
           >
             <option value={10}>10</option>
             <option value={20}>20</option>
@@ -147,11 +147,11 @@ export default function AdminDocsBrowser({
       {data && (
         <div className="mt-6">
           <div className="flex items-baseline justify-between">
-            <p className="text-sm text-slate-400">
+            <p className="text-sm text-gray-600 dark:text-slate-400">
               Showing {data.points.length} of {data.total} points
             </p>
             {uniqueDocIds.length > 0 && (
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-gray-500 dark:text-slate-500">
                 {uniqueDocIds.length} unique document{uniqueDocIds.length !== 1 ? 's' : ''}
               </p>
             )}
@@ -161,31 +161,31 @@ export default function AdminDocsBrowser({
           {uniqueDocIds.length > 0 && (
             <div className="mt-4 space-y-4">
               {uniqueDocIds.map((docId) => {
-                const docPoints = data.points.filter((p) => p.payload.doc_id === docId);
+                const docPoints = data.points.filter((p) => p.payload?.doc_id === docId);
                 const firstPoint = docPoints[0];
-                const source = firstPoint.payload.source as string | undefined;
+                const source = firstPoint.payload?.source as string | undefined;
 
                 return (
                   <div
                     key={docId}
-                    className="rounded-lg border border-slate-800 bg-slate-950/40 p-4"
+                    className="rounded-lg border border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-950/40 p-4"
                   >
                     <div className="flex items-start justify-between">
                       <div className="flex-1">
                         <div className="flex items-baseline gap-2">
-                          <span className="text-sm font-medium text-slate-200">{docId}</span>
-                          <span className="text-xs text-slate-500">
+                          <span className="text-sm font-medium text-gray-800 dark:text-slate-200">{docId}</span>
+                          <span className="text-xs text-gray-500 dark:text-slate-500">
                             {docPoints.length} point{docPoints.length !== 1 ? 's' : ''}
                           </span>
                         </div>
                         {source && (
-                          <p className="mt-1 text-xs text-slate-400">
+                          <p className="mt-1 text-xs text-gray-600 dark:text-slate-400">
                             <span className="font-medium">source:</span> {source}
                           </p>
                         )}
-                        {firstPoint.vectorLength && (
-                          <p className="mt-1 text-xs text-slate-500">
-                            Vector dimension: {firstPoint.vectorLength}
+                        {firstPoint.vector && (
+                          <p className="mt-1 text-xs text-gray-500 dark:text-slate-500">
+                            Vector dimension: {firstPoint.vector.length}
                           </p>
                         )}
                       </div>
@@ -202,16 +202,16 @@ export default function AdminDocsBrowser({
                     {/* Show sample points */}
                     <div className="mt-3 space-y-1">
                       {docPoints.slice(0, 3).map((point) => {
-                        const text = point.payload.text;
+                        const text = point.payload?.text;
                         const textStr = typeof text === 'string' ? text : null;
                         return (
                           <div
                             key={point.id}
-                            className="flex items-baseline gap-2 text-xs text-slate-500"
+                            className="flex items-baseline gap-2 text-xs text-gray-500 dark:text-slate-500"
                           >
                             <span className="font-mono">{point.id}</span>
                             {textStr && (
-                              <span className="truncate text-slate-400">
+                              <span className="truncate text-gray-600 dark:text-slate-400">
                                 {textStr.slice(0, 100)}...
                               </span>
                             )}
@@ -219,7 +219,7 @@ export default function AdminDocsBrowser({
                         );
                       })}
                       {docPoints.length > 3 && (
-                        <p className="text-xs text-slate-600">
+                        <p className="text-xs text-gray-400 dark:text-slate-600">
                           ...and {docPoints.length - 3} more
                         </p>
                       )}
@@ -232,27 +232,27 @@ export default function AdminDocsBrowser({
 
           {/* No results */}
           {data.points.length === 0 && (
-            <p className="mt-4 text-sm text-slate-400">No documents found</p>
+            <p className="mt-4 text-sm text-gray-600 dark:text-slate-400">No documents found</p>
           )}
 
           {/* Pagination */}
           {totalPages > 1 && (
-            <div className="mt-6 flex items-center justify-between border-t border-slate-800 pt-4">
-              <p className="text-xs text-slate-500">
+            <div className="mt-6 flex items-center justify-between border-t border-gray-200 dark:border-slate-800 pt-4">
+              <p className="text-xs text-gray-500 dark:text-slate-500">
                 Page {currentPage} of {totalPages}
               </p>
               <div className="flex gap-2">
                 <button
                   onClick={() => goToPage(currentPage - 1)}
                   disabled={currentPage === 1 || loading}
-                  className="rounded border border-slate-700 bg-slate-800/50 p-1.5 text-slate-300 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="rounded border border-gray-300 dark:border-slate-700 bg-gray-100 dark:bg-slate-800/50 p-1.5 text-gray-700 dark:text-slate-300 hover:bg-gray-200 dark:hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
                 <button
                   onClick={() => goToPage(currentPage + 1)}
                   disabled={currentPage === totalPages || loading}
-                  className="rounded border border-slate-700 bg-slate-800/50 p-1.5 text-slate-300 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="rounded border border-gray-300 dark:border-slate-700 bg-gray-100 dark:bg-slate-800/50 p-1.5 text-gray-700 dark:text-slate-300 hover:bg-gray-200 dark:hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
@@ -265,19 +265,19 @@ export default function AdminDocsBrowser({
       {/* Delete Confirmation Modal */}
       {deleteConfirm && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="w-full max-w-md rounded-xl border border-slate-700 bg-slate-900 p-6 shadow-xl">
-            <h4 className="text-xl font-semibold text-white">Delete Document</h4>
-            <p className="mt-3 text-sm text-slate-300">
+          <div className="w-full max-w-md rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 shadow-xl">
+            <h4 className="text-xl font-semibold text-gray-900 dark:text-white">Delete Document</h4>
+            <p className="mt-3 text-sm text-gray-700 dark:text-slate-300">
               This will delete all points for document:{' '}
-              <span className="font-mono text-slate-100">{deleteConfirm}</span>
+              <span className="font-mono text-gray-900 dark:text-slate-100">{deleteConfirm}</span>
             </p>
-            <p className="mt-2 text-sm text-slate-400">This action cannot be undone.</p>
+            <p className="mt-2 text-sm text-gray-600 dark:text-slate-400">This action cannot be undone.</p>
 
             <div className="mt-6 flex justify-end gap-3">
               <button
                 onClick={() => setDeleteConfirm(null)}
                 disabled={deleting}
-                className="rounded-md border border-slate-700 bg-slate-800/50 px-4 py-2 text-sm font-medium text-slate-300 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+                className="rounded-md border border-gray-300 dark:border-slate-700 bg-gray-100 dark:bg-slate-800/50 px-4 py-2 text-sm font-medium text-gray-700 dark:text-slate-300 hover:bg-gray-200 dark:hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 Cancel
               </button>

@@ -40,18 +40,18 @@ export default function AdminStats({ collectionName, onError }: AdminStatsProps)
   }
 
   return (
-    <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-6">
+    <div className="rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50/50 dark:bg-slate-900/40 p-6">
       <div className="flex items-center justify-between">
         <div>
-          <h3 className="text-lg font-medium text-slate-200">Collection Overview</h3>
-          <p className="mt-1 text-xs text-slate-500">
-            Current collection: <span className="font-mono text-slate-400">{collectionName}</span>
+          <h3 className="text-lg font-medium text-gray-800 dark:text-slate-200">Collection Overview</h3>
+          <p className="mt-1 text-xs text-gray-500 dark:text-slate-500">
+            Current collection: <span className="font-mono text-gray-600 dark:text-slate-400">{collectionName}</span>
           </p>
         </div>
         <button
           onClick={fetchStats}
           disabled={loading}
-          className="rounded-md border border-slate-700 bg-slate-800/50 p-2 text-slate-300 hover:bg-slate-800 hover:text-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
+          className="rounded-md border border-gray-300 dark:border-slate-700 bg-gray-100 dark:bg-slate-800/50 p-2 text-gray-700 dark:text-slate-300 hover:bg-gray-200 dark:hover:bg-slate-800 hover:text-gray-900 dark:hover:text-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
           aria-label="Refresh stats"
         >
           <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
@@ -94,9 +94,9 @@ interface StatCardProps {
 
 function StatCard({ label, value, valueClassName = '' }: StatCardProps) {
   return (
-    <div className="rounded-lg border border-slate-800 bg-slate-950/40 p-3">
-      <p className="text-xs text-slate-500">{label}</p>
-      <p className={`mt-1 text-lg font-semibold text-slate-200 ${valueClassName}`}>
+    <div className="rounded-lg border border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-950/40 p-3">
+      <p className="text-xs text-gray-500 dark:text-slate-500">{label}</p>
+      <p className={`mt-1 text-lg font-semibold text-gray-800 dark:text-slate-200 ${valueClassName}`}>
         {value}
       </p>
     </div>

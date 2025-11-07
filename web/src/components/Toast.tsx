@@ -26,8 +26,8 @@ export default function Toast({ toast, onDismiss }: ToastProps) {
         className={clsx(
           "rounded-lg px-4 py-3 text-sm shadow-lg backdrop-blur",
           toast.variant === "success"
-            ? "bg-emerald-500/10 text-emerald-200 border border-emerald-500/50"
-            : "bg-rose-500/10 text-rose-200 border border-rose-500/50",
+            ? "bg-emerald-50 text-emerald-700 border border-emerald-300 dark:bg-emerald-500/10 dark:text-emerald-200 dark:border-emerald-500/50"
+            : "bg-rose-50 text-rose-700 border border-rose-300 dark:bg-rose-500/10 dark:text-rose-200 dark:border-rose-500/50",
         )}
       >
         {toast.message}

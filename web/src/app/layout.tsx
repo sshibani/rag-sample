@@ -5,6 +5,7 @@ import { APP_NAME } from "@/lib/config";
 import { useState, useEffect } from "react";
 import Sidebar from "@/components/layout/Sidebar";
 import { Menu } from "lucide-react";
+import { ThemeProvider } from "@/providers/ThemeProvider";
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
@@ -33,13 +34,14 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   }, [isMobileOpen]);
 
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
       <head>
         <title>{APP_NAME}</title>
         <meta name="description" content="Interactive RAG interface powered by a FastAPI backend." />
       </head>
       <body className="min-h-screen bg-slate-950 text-slate-100">
-        <div className="flex min-h-screen">
+        <ThemeProvider>
+          <div className="flex min-h-screen">
           {/* Sidebar */}
           <Sidebar
             isMobileOpen={isMobileOpen}
@@ -49,23 +51,23 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           {/* Main content area */}
           <div className="flex min-h-screen flex-1 flex-col">
             {/* Header */}
-            <header className="sticky top-0 z-30 border-b border-slate-800 bg-slate-950/95 backdrop-blur">
+            <header className="sticky top-0 z-30 border-b border-gray-200 bg-white/95 backdrop-blur dark:border-slate-800 dark:bg-slate-950/95">
               <div className="flex h-16 items-center justify-between px-4 md:px-6">
                 <div className="flex items-center gap-4">
                   <button
                     type="button"
-                    className="lg:hidden rounded-lg p-2 hover:bg-slate-800"
+                    className="lg:hidden rounded-lg p-2 hover:bg-gray-100 dark:hover:bg-slate-800"
                     onClick={() => setIsMobileOpen(true)}
                     aria-label="Open navigation menu"
                     aria-expanded={isMobileOpen}
                   >
-                    <Menu className="h-6 w-6 text-slate-300" />
+                    <Menu className="h-6 w-6 text-gray-600 dark:text-slate-300" />
                   </button>
-                  <h1 className="text-xl font-semibold tracking-tight text-white md:text-2xl">
+                  <h1 className="text-xl font-semibold tracking-tight text-gray-900 dark:text-white md:text-2xl">
                     {APP_NAME}
                   </h1>
                 </div>
-                <span className="rounded-full bg-slate-800 px-3 py-1 text-xs uppercase tracking-wide text-slate-300">
+                <span className="rounded-full bg-gray-100 px-3 py-1 text-xs uppercase tracking-wide text-gray-700 dark:bg-slate-800 dark:text-slate-300">
                   RAG Playground
                 </span>
               </div>
@@ -79,15 +81,16 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             </main>
 
             {/* Footer */}
-            <footer className="border-t border-slate-800 px-4 py-4 md:px-6">
+            <footer className="border-t border-gray-200 dark:border-slate-800 px-4 py-4 md:px-6">
               <div className="mx-auto max-w-5xl">
-                <p className="text-xs text-slate-500">
+                <p className="text-xs text-gray-500 dark:text-slate-500">
                   Built with Next.js & FastAPI · Keep secrets on the backend.
                 </p>
               </div>
             </footer>
           </div>
         </div>
+        </ThemeProvider>
       </body>
     </html>
   );
