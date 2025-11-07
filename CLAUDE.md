@@ -1,6 +1,7 @@
 # CLAUDE.md
 
 **Changelog:**
+- **2025-11-07**: Implement delta-aware ingestion with content hashing and differential updates
 - **2025-11-07**: Adopt GitHub-first workflow (issues → plan → PR). Specs now live in GitHub issues rather than local markdown files.
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
@@ -162,6 +163,74 @@ Key variables:
 - Chunking uses recursive character splitting with configurable size/overlap
 - Each chunk gets a deterministic UUID (v5) generated from `{doc_id}:{chunk_idx}` for Qdrant compatibility
 - Chunk metadata includes: `text`, `doc_id`, `chunk_id` (numeric index), `source`, custom fields
+
+### Delta-Aware Ingestion
+
+The system supports **delta-aware ingestion** to avoid duplicates, handle updates efficiently, and delete stale chunks.
+
+**Key Features:**
+- **Stable Identifiers**: Document IDs are deterministic (SHA-256 of normalized file path)
+- **Content Hashing**: Both file-level and chunk-level SHA-256 hashes detect changes
+- **Short-Circuit Optimization**: Unchanged files skip re-embedding entirely
+- **Differential Updates**: Only modified chunks are re-embedded and upserted
+- **Automatic Cleanup**: Removed chunks are deleted from the vector store
+
+**How It Works:**
+1. **Load Document**: Generate deterministic `doc_id` from file path
+2. **Compute File Hash**: SHA-256 of normalized content
+3. **Check Existing**: Fetch existing chunks for `doc_id` from Qdrant
+4. **Short-Circuit**: If file hash matches, skip entirely (no changes)
+5. **Chunk Document**: Split into chunks with sequential `chunk_id` (0, 1, 2, ...)
+6. **Compute Chunk Hashes**: SHA-256 of each chunk's text
+7. **Delta Computation**: Compare new vs existing chunk hashes
+   - **To Add**: Chunks with new `chunk_id` values
+   - **To Update**: Chunks with same `chunk_id` but different hash
+   - **To Delete**: Existing `chunk_id` values not in new chunks
+   - **Unchanged**: Chunks with matching `chunk_id` and hash
+8. **Execute Operations**:
+   - Delete obsolete chunks
+   - Embed and upsert new/updated chunks
+9. **Return Summary**: Per-file delta summary (added, updated, deleted, unchanged)
+
+**Usage:**
+
+API endpoint:
+```bash
+# Enable delta mode with ?delta=true query parameter
+POST /ingest?delta=true
+
+# Force re-embed all chunks (bypasses hash check)
+POST /ingest?delta=true&force=true
+```
+
+CLI:
+```bash
+# Delta-aware ingestion
+python -m scripts.ingest_local_docs ingest --delta "docs/*.md"
+
+# Force re-embed
+python -m scripts.ingest_local_docs ingest --delta --force "docs/*.md"
+```
+
+**Metadata Fields:**
+- `doc_id`: Deterministic document ID (e.g., `doc:a7f3e9...`)
+- `file_hash`: SHA-256 of file content
+- `chunk_id`: Sequential chunk index (0, 1, 2, ...)
+- `chunk_hash`: SHA-256 of chunk text
+- `chunk_size`: Chunk size used during chunking
+- `chunk_overlap`: Chunk overlap used
+- `ingest_time`: ISO 8601 timestamp of ingestion
+- `file_mtime`: File modification time
+- `file_path`: Original file path
+- `file_name`: File name
+
+**Payload Indexes:**
+- `doc_id` field is indexed for fast filtering and retrieval
+
+**Testing:**
+- `tests/test_delta.py`: Delta computation unit tests
+- `tests/test_data_loaders.py`: Document loading and chunking tests
+- All tests validate deterministic IDs, hash computation, and delta operations
 
 ### Vector Store (Qdrant)
 - Distance metric: COSINE
