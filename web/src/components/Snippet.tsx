@@ -18,8 +18,8 @@ export default function Snippet({ chunk, index }: SnippetProps) {
   const showRerankBadge = DEBUG_RERANK && rerankScore !== null;
 
   return (
-    <details className="rounded-lg border border-slate-800 bg-slate-900/70 p-3">
-      <summary className="cursor-pointer select-none text-sm font-semibold text-slate-200">
+    <details className="rounded-lg border border-gray-200 dark:border-slate-800 bg-gray-100 dark:bg-slate-900/70 p-3">
+      <summary className="cursor-pointer select-none text-sm font-semibold text-gray-800 dark:text-slate-200">
         <span>Snippet {index + 1} · Score {chunk.score.toFixed(3)}</span>
         {showRerankBadge && (
           <span
@@ -30,14 +30,14 @@ export default function Snippet({ chunk, index }: SnippetProps) {
           </span>
         )}
       </summary>
-      <div className="mt-3 space-y-3 text-sm text-slate-200">
-        <p className="whitespace-pre-wrap text-slate-100">{chunk.text}</p>
+      <div className="mt-3 space-y-3 text-sm text-gray-800 dark:text-slate-200">
+        <p className="whitespace-pre-wrap text-gray-900 dark:text-slate-100">{chunk.text}</p>
         {metadataEntries.length > 0 && (
-          <div className="grid gap-1 text-xs text-slate-400">
+          <div className="grid gap-1 text-xs text-gray-600 dark:text-slate-400">
             {metadataEntries.map(([key, value]) => (
               <div key={key} className="flex gap-2">
-                <span className="w-24 uppercase tracking-wide text-slate-500">{key}</span>
-                <span className="flex-1 text-slate-300">{String(value)}</span>
+                <span className="w-24 uppercase tracking-wide text-gray-500 dark:text-slate-500">{key}</span>
+                <span className="flex-1 text-gray-700 dark:text-slate-300">{String(value)}</span>
               </div>
             ))}
           </div>

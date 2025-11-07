@@ -7,6 +7,7 @@ import AdminActions from '@/components/admin/AdminActions';
 import AdminDebugSearch from '@/components/admin/AdminDebugSearch';
 import AdminDocsBrowser from '@/components/admin/AdminDocsBrowser';
 import Toast from '@/components/Toast';
+import ThemeToggle from '@/components/ThemeToggle';
 import type { ToastState } from '@/lib/types';
 
 const DEFAULT_COLLECTION = process.env.NEXT_PUBLIC_DEFAULT_COLLECTION || 'docs';
@@ -50,23 +51,23 @@ export default function SettingsPage() {
   return (
     <div className="flex flex-col gap-6">
       {/* User Preferences Section */}
-      <div className="max-w-2xl rounded-xl border border-slate-800 bg-slate-900/40 p-6">
-        <h2 className="text-2xl font-semibold text-white">User Preferences</h2>
-        <p className="mt-1 text-sm text-slate-400">
+      <div className="max-w-2xl rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50/50 dark:bg-slate-900/40 p-6">
+        <h2 className="text-2xl font-semibold text-gray-900 dark:text-white">User Preferences</h2>
+        <p className="mt-1 text-sm text-gray-600 dark:text-slate-400">
           Configure default query parameters and UI preferences.
         </p>
 
         <div className="mt-6 space-y-6">
           {/* Query Settings Section */}
           <section>
-            <h3 className="text-lg font-medium text-slate-200">Query Settings</h3>
+            <h3 className="text-lg font-medium text-gray-800 dark:text-slate-200">Query Settings</h3>
             <div className="mt-4 space-y-4">
               {/* Top-K Input */}
               <div>
-                <label htmlFor="topK" className="block text-sm font-medium text-slate-300">
+                <label htmlFor="topK" className="block text-sm font-medium text-gray-700 dark:text-slate-300">
                   Default Top-K
                 </label>
-                <p className="mt-1 text-xs text-slate-500">
+                <p className="mt-1 text-xs text-gray-500 dark:text-slate-500">
                   Number of document chunks to retrieve (1-20)
                 </p>
                 <input
@@ -76,16 +77,16 @@ export default function SettingsPage() {
                   max={20}
                   value={topK}
                   onChange={(e) => setTopK(Number(e.target.value))}
-                  className="mt-2 w-32 rounded border border-slate-700 bg-slate-950/60 px-3 py-2 text-sm text-slate-100 focus:border-sky-500 focus:outline-none"
+                  className="mt-2 w-32 rounded border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-950/60 px-3 py-2 text-sm text-gray-900 dark:text-slate-100 focus:border-sky-500 focus:outline-none"
                 />
               </div>
 
               {/* Filters Textarea */}
               <div>
-                <label htmlFor="filters" className="block text-sm font-medium text-slate-300">
+                <label htmlFor="filters" className="block text-sm font-medium text-gray-700 dark:text-slate-300">
                   Default Filters (JSON, optional)
                 </label>
-                <p className="mt-1 text-xs text-slate-500">
+                <p className="mt-1 text-xs text-gray-500 dark:text-slate-500">
                   Qdrant filter syntax. Leave empty for no filters.
                 </p>
                 <textarea
@@ -94,7 +95,7 @@ export default function SettingsPage() {
                   onChange={(e) => setFilters(e.target.value)}
                   placeholder='{"must": [{"key": "source", "match": {"value": "handbook.md"}}]}'
                   rows={4}
-                  className="mt-2 w-full rounded border border-slate-700 bg-slate-950/60 px-3 py-2 font-mono text-xs text-slate-100 focus:border-sky-500 focus:outline-none"
+                  className="mt-2 w-full rounded border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-950/60 px-3 py-2 font-mono text-xs text-gray-900 dark:text-slate-100 focus:border-sky-500 focus:outline-none"
                 />
               </div>
             </div>
@@ -102,15 +103,18 @@ export default function SettingsPage() {
 
           {/* UI Preferences Section */}
           <section>
-            <h3 className="text-lg font-medium text-slate-200">UI Preferences</h3>
+            <h3 className="text-lg font-medium text-gray-800 dark:text-slate-200">UI Preferences</h3>
             <div className="mt-4 space-y-4">
+              {/* Theme Toggle */}
+              <ThemeToggle />
+
               {/* Debug Mode Toggle */}
               <div className="flex items-center justify-between">
                 <div>
-                  <label htmlFor="debugMode" className="block text-sm font-medium text-slate-300">
+                  <label htmlFor="debugMode" className="block text-sm font-medium text-gray-700 dark:text-slate-300">
                     Debug Mode
                   </label>
-                  <p className="mt-1 text-xs text-slate-500">
+                  <p className="mt-1 text-xs text-gray-500 dark:text-slate-500">
                     Show rerank scores and performance metrics
                   </p>
                 </div>
@@ -120,8 +124,8 @@ export default function SettingsPage() {
                   role="switch"
                   aria-checked={debugMode}
                   onClick={() => setDebugMode(!debugMode)}
-                  className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-sky-500 focus:ring-offset-2 focus:ring-offset-slate-900 ${
-                    debugMode ? 'bg-sky-500' : 'bg-slate-700'
+                  className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-sky-500 focus:ring-offset-2 focus:ring-offset-white dark:focus:ring-offset-slate-900 ${
+                    debugMode ? 'bg-sky-500' : 'bg-gray-200 dark:bg-slate-700'
                   }`}
                 >
                   <span
@@ -135,10 +139,10 @@ export default function SettingsPage() {
           </section>
 
           {/* Save Button */}
-          <div className="flex items-center gap-4 border-t border-slate-800 pt-6">
+          <div className="flex items-center gap-4 border-t border-gray-200 dark:border-slate-800 pt-6">
             <button
               onClick={handleSave}
-              className="flex items-center gap-2 rounded-md border border-sky-500/70 bg-sky-500/20 px-4 py-2 text-sm font-medium text-sky-100 hover:bg-sky-500/30 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:ring-offset-2 focus:ring-offset-slate-900"
+              className="flex items-center gap-2 rounded-md border border-sky-500/70 bg-sky-500/20 px-4 py-2 text-sm font-medium text-sky-100 hover:bg-sky-500/30 focus:outline-none focus:ring-2 focus:ring-sky-500 focus:ring-offset-2 focus:ring-offset-white dark:focus:ring-offset-slate-900"
             >
               <Save className="h-4 w-4" />
               Save Settings
@@ -151,9 +155,9 @@ export default function SettingsPage() {
       </div>
 
       {/* Admin Section Divider */}
-      <div className="border-t border-slate-700">
-        <h2 className="mt-6 text-2xl font-semibold text-white">Admin Controls</h2>
-        <p className="mt-1 text-sm text-slate-400">
+      <div className="border-t border-gray-300 dark:border-slate-700">
+        <h2 className="mt-6 text-2xl font-semibold text-gray-900 dark:text-white">Admin Controls</h2>
+        <p className="mt-1 text-sm text-gray-600 dark:text-slate-400">
           Manage and monitor the vector datastore
         </p>
       </div>

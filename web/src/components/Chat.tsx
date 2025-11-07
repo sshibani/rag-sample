@@ -139,9 +139,9 @@ export default function Chat({ appName }: ChatProps) {
       )}
 
       <div className="flex flex-col gap-4 overflow-hidden">
-        <div className="flex-1 space-y-4 overflow-y-auto rounded-lg border border-slate-800 bg-slate-950/40 p-4">
+        <div className="flex-1 space-y-4 overflow-y-auto rounded-lg border border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-950/40 p-4">
           {messages.length === 0 ? (
-            <p className="text-sm text-slate-400">
+            <p className="text-sm text-gray-600 dark:text-slate-400">
               Ask {appName} a question about your uploaded documents. Responses include citations and the top retrieved
               snippets.
             </p>
@@ -151,7 +151,7 @@ export default function Chat({ appName }: ChatProps) {
                 <button
                   type="button"
                   onClick={clearHistory}
-                  className="text-xs text-slate-500 hover:text-slate-300 underline"
+                  className="text-xs text-gray-500 dark:text-slate-500 hover:text-gray-700 dark:hover:text-slate-300 underline"
                 >
                   Clear history
                 </button>
@@ -161,11 +161,11 @@ export default function Chat({ appName }: ChatProps) {
           )}
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-3 rounded-lg border border-slate-800 bg-slate-900/60 p-4">
-          <label className="flex flex-col gap-2 text-sm text-slate-300">
+        <form onSubmit={handleSubmit} className="space-y-3 rounded-lg border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900/60 p-4">
+          <label className="flex flex-col gap-2 text-sm text-gray-700 dark:text-slate-300">
             Question
             <textarea
-              className="h-24 rounded border border-slate-700 bg-slate-950/60 px-3 py-2 text-sm text-slate-100 focus:border-sky-500 focus:outline-none"
+              className="h-24 rounded border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-950/60 px-3 py-2 text-sm text-gray-900 dark:text-slate-100 focus:border-sky-500 focus:outline-none"
               placeholder="e.g. Summarize the competitive position of Mistral AI"
               value={question}
               onChange={(event) => setQuestion(event.target.value)}
@@ -179,7 +179,7 @@ export default function Chat({ appName }: ChatProps) {
               required
             />
           </label>
-          <div className="flex flex-wrap items-center gap-4 text-xs text-slate-400">
+          <div className="flex flex-wrap items-center gap-4 text-xs text-gray-600 dark:text-slate-400">
             <label className="flex items-center gap-2">
               Top K
               <input
@@ -189,15 +189,15 @@ export default function Chat({ appName }: ChatProps) {
                 value={topK}
                 disabled={disableInput}
                 onChange={(event) => setTopK(Number(event.target.value))}
-                className="w-20 rounded border border-slate-700 bg-slate-950/60 px-2 py-1 text-slate-100 focus:border-sky-500 focus:outline-none"
+                className="w-20 rounded border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-950/60 px-2 py-1 text-gray-900 dark:text-slate-100 focus:border-sky-500 focus:outline-none"
               />
             </label>
-            <span className="text-slate-500">Enter to ask · Shift+Enter for newline</span>
+            <span className="text-gray-500 dark:text-slate-500">Enter to ask · Shift+Enter for newline</span>
             <div className="flex-1" />
             <button
               type="submit"
               disabled={disableInput}
-              className="rounded-md border border-sky-500/70 bg-sky-500/20 px-4 py-2 text-sm font-medium text-sky-100 hover:bg-sky-500/30 disabled:border-slate-700 disabled:text-slate-500"
+              className="rounded-md border border-sky-500/70 bg-sky-500/20 px-4 py-2 text-sm font-medium text-sky-100 hover:bg-sky-500/30 disabled:border-gray-300 dark:disabled:border-slate-700 disabled:text-gray-500 dark:disabled:text-slate-500"
             >
               {loading ? "Thinking…" : "Send"}
             </button>

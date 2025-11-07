@@ -226,7 +226,7 @@ export default function Uploader({ maxUploadMB }: UploaderProps) {
     <>
       <div
         className={`mt-4 flex flex-col items-center justify-center rounded-xl border-2 border-dashed p-8 transition-colors ${
-          isDragging ? "border-sky-500 bg-sky-500/10" : "border-slate-700 hover:border-slate-600"
+          isDragging ? "border-sky-500 bg-sky-500/10" : "border-gray-300 dark:border-slate-700 hover:border-gray-400 dark:hover:border-slate-600"
         }`}
         onDragEnter={(event) => {
           event.preventDefault();
@@ -249,16 +249,16 @@ export default function Uploader({ maxUploadMB }: UploaderProps) {
         />
         <button
           type="button"
-          className="rounded-md border border-slate-700 bg-slate-800 px-4 py-2 text-sm font-medium text-slate-200 shadow hover:border-slate-600 hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed"
+          className="rounded-md border border-gray-300 dark:border-slate-700 bg-gray-100 dark:bg-slate-800 px-4 py-2 text-sm font-medium text-gray-800 dark:text-slate-200 shadow hover:border-gray-400 dark:hover:border-slate-600 hover:bg-gray-200 dark:hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed"
           onClick={() => inputRef.current?.click()}
           disabled={isSubmitting}
         >
           {isSubmitting ? "Uploading…" : "Select files"}
         </button>
-        <p className="mt-3 text-xs text-slate-400">
+        <p className="mt-3 text-xs text-gray-600 dark:text-slate-400">
           or drag &amp; drop files here
         </p>
-        <p className="mt-1 text-xs text-slate-500">
+        <p className="mt-1 text-xs text-gray-500 dark:text-slate-500">
           Accepted: .md, .txt, .pdf, .docx (max {maxUploadMB} MB total, 10 MB per file)
         </p>
       </div>
@@ -267,12 +267,12 @@ export default function Uploader({ maxUploadMB }: UploaderProps) {
       {fileStates.length > 0 && (
         <div className="mt-4 space-y-2">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-slate-300">Files ({fileStates.length})</h3>
+            <h3 className="text-sm font-semibold text-gray-700 dark:text-slate-300">Files ({fileStates.length})</h3>
             {!isSubmitting && (
               <button
                 type="button"
                 onClick={clearFiles}
-                className="text-xs text-slate-500 hover:text-slate-300 underline"
+                className="text-xs text-gray-500 dark:text-slate-500 hover:text-gray-700 dark:hover:text-slate-300 underline"
               >
                 Clear
               </button>
@@ -283,14 +283,14 @@ export default function Uploader({ maxUploadMB }: UploaderProps) {
             {fileStates.map((fileState, idx) => (
               <div
                 key={`${fileState.file.name}-${idx}`}
-                className="flex items-start justify-between rounded-lg border border-slate-800 bg-slate-900/40 px-3 py-2 text-sm"
+                className="flex items-start justify-between rounded-lg border border-gray-200 dark:border-slate-800 bg-gray-50/50 dark:bg-slate-900/40 px-3 py-2 text-sm"
               >
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="truncate font-medium text-slate-200">
+                    <span className="truncate font-medium text-gray-800 dark:text-slate-200">
                       {fileState.file.name}
                     </span>
-                    <span className="text-xs text-slate-500">
+                    <span className="text-xs text-gray-500 dark:text-slate-500">
                       ({(fileState.file.size / 1024).toFixed(1)} KB)
                     </span>
                   </div>
@@ -315,28 +315,28 @@ export default function Uploader({ maxUploadMB }: UploaderProps) {
 
       {/* Aggregate summary */}
       {ingestResult && (
-        <div className="mt-4 rounded-lg border border-slate-800 bg-slate-900/60 p-4">
-          <h3 className="text-sm font-semibold text-slate-200 mb-3">Summary</h3>
+        <div className="mt-4 rounded-lg border border-gray-200 dark:border-slate-800 bg-gray-50 dark:bg-slate-900/60 p-4">
+          <h3 className="text-sm font-semibold text-gray-800 dark:text-slate-200 mb-3">Summary</h3>
           <div className="grid grid-cols-2 gap-3 text-sm">
             <div>
-              <span className="text-slate-400">Total chunks:</span>{' '}
-              <span className="font-medium text-slate-200">{ingestResult.added}</span>
+              <span className="text-gray-600 dark:text-slate-400">Total chunks:</span>{' '}
+              <span className="font-medium text-gray-800 dark:text-slate-200">{ingestResult.added}</span>
             </div>
             <div>
-              <span className="text-slate-400">Vector dim:</span>{' '}
-              <span className="font-medium text-slate-200">{ingestResult.vectorDim}</span>
+              <span className="text-gray-600 dark:text-slate-400">Vector dim:</span>{' '}
+              <span className="font-medium text-gray-800 dark:text-slate-200">{ingestResult.vectorDim}</span>
             </div>
             <div>
-              <span className="text-slate-400">Collection:</span>{' '}
-              <span className="font-medium text-slate-200">{ingestResult.collection}</span>
+              <span className="text-gray-600 dark:text-slate-400">Collection:</span>{' '}
+              <span className="font-medium text-gray-800 dark:text-slate-200">{ingestResult.collection}</span>
             </div>
             <div>
-              <span className="text-slate-400">Duration:</span>{' '}
-              <span className="font-medium text-slate-200">{ingestResult.durationMs} ms</span>
+              <span className="text-gray-600 dark:text-slate-400">Duration:</span>{' '}
+              <span className="font-medium text-gray-800 dark:text-slate-200">{ingestResult.durationMs} ms</span>
             </div>
           </div>
 
-          <div className="mt-4 pt-4 border-t border-slate-800">
+          <div className="mt-4 pt-4 border-t border-gray-200 dark:border-slate-800">
             <Link
               href="/chat"
               className="inline-flex items-center gap-2 rounded-md border border-sky-500/70 bg-sky-500/20 px-4 py-2 text-sm font-medium text-sky-100 hover:bg-sky-500/30"

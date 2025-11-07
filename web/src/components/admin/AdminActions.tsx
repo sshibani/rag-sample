@@ -97,9 +97,9 @@ export default function AdminActions({
   };
 
   return (
-    <div className="rounded-xl border border-slate-800 bg-slate-900/40 p-6">
-      <h3 className="text-lg font-medium text-slate-200">Maintenance Actions</h3>
-      <p className="mt-1 text-xs text-slate-500">
+    <div className="rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50/50 dark:bg-slate-900/40 p-6">
+      <h3 className="text-lg font-medium text-gray-800 dark:text-slate-200">Maintenance Actions</h3>
+      <p className="mt-1 text-xs text-gray-500 dark:text-slate-500">
         Dangerous operations that modify or delete data
       </p>
 
@@ -218,21 +218,21 @@ function ConfirmDialog({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-      <div className="w-full max-w-md rounded-xl border border-slate-700 bg-slate-900 p-6 shadow-xl">
-        <h4 className="text-xl font-semibold text-white">{title}</h4>
-        <p className="mt-3 text-sm text-slate-300">{message}</p>
+      <div className="w-full max-w-md rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 shadow-xl">
+        <h4 className="text-xl font-semibold text-gray-900 dark:text-white">{title}</h4>
+        <p className="mt-3 text-sm text-gray-700 dark:text-slate-300">{message}</p>
 
         {requireConfirmation && (
           <div className="mt-4">
-            <label htmlFor="confirm-input" className="block text-sm font-medium text-slate-300">
-              Type <span className="font-mono text-slate-100">{confirmationText}</span> to confirm:
+            <label htmlFor="confirm-input" className="block text-sm font-medium text-gray-700 dark:text-slate-300">
+              Type <span className="font-mono text-gray-900 dark:text-slate-100">{confirmationText}</span> to confirm:
             </label>
             <input
               id="confirm-input"
               type="text"
               value={confirmationValue}
               onChange={(e) => onConfirmationChange?.(e.target.value)}
-              className="mt-2 w-full rounded border border-slate-700 bg-slate-950/60 px-3 py-2 text-sm text-slate-100 focus:border-sky-500 focus:outline-none"
+              className="mt-2 w-full rounded border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-950/60 px-3 py-2 text-sm text-gray-900 dark:text-slate-100 focus:border-sky-500 focus:outline-none"
               placeholder={confirmationText}
               autoComplete="off"
             />
@@ -243,7 +243,7 @@ function ConfirmDialog({
           <button
             onClick={onCancel}
             disabled={loading}
-            className="rounded-md border border-slate-700 bg-slate-800/50 px-4 py-2 text-sm font-medium text-slate-300 hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
+            className="rounded-md border border-gray-300 dark:border-slate-700 bg-gray-100 dark:bg-slate-800/50 px-4 py-2 text-sm font-medium text-gray-700 dark:text-slate-300 hover:bg-gray-200 dark:hover:bg-slate-800 disabled:cursor-not-allowed disabled:opacity-50"
           >
             Cancel
           </button>
