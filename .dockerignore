@@ -1,0 +1,36 @@
+# Git
+.git/
+.gitignore
+.gitattributes
+
+# Documentation
+*.md
+!README.md
+!DOCKER.md
+
+# Environment files
+.env
+.env.local
+.env.*.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# State directory (requirements tracking)
+state/
+
+# Docker
+docker-compose.override.yml
+
+# CI/CD
+.github/
+
+# Logs
+*.log
