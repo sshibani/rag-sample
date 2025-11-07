@@ -1,5 +1,8 @@
 # CLAUDE.md
 
+**Changelog:**
+- **2025-11-07**: Adopt GitHub-first workflow (issues → plan → PR). Specs now live in GitHub issues rather than local markdown files.
+
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 ## Project Overview
@@ -230,155 +233,255 @@ This allows runtime selection of providers based on config without tight couplin
 1. Add to `src/retrieval/hybrid.py` reranker factory
 2. Update config and `.env.example`
 
-## State Directory Workflow
+## Workflow Overview
 
-This project uses a structured workflow for managing requirements and implementation tracking.
+This project follows a **GitHub-first development workflow**. All new work begins as a GitHub issue, which serves as the source of truth for requirements and specifications.
 
-### Directory Structure
+### Process Steps
 
+1. **Create GitHub Issue**
+   - Create a new issue with a clear, concise title
+   - Use the issue template (see below) to provide context, requirements, and acceptance criteria
+   - Add appropriate labels: `area/frontend`, `area/backend`, `area/infra`, `type/feature`, `type/bug`, `type/chore`
+   - Add label `status/ready` when the issue is ready for implementation
+
+2. **Claude Code Reads Issue & Plans**
+   - Claude Code fetches the issue using GitHub search (by title, label, or issue number)
+   - Parses requirements and acceptance criteria
+   - Creates a step-by-step implementation plan
+   - Posts plan as a comment on the issue: "Plan created with tasks: [list]"
+
+3. **Implement in Feature Branch**
+   - Create feature branch referencing the issue: `feature/<short-issue-slug>-<issue-number>`
+   - Make commits with conventional commit format
+   - Include issue number in commits: `feat(web): add rerank badges (#123)`
+
+4. **Open Pull Request**
+   - Push feature branch to remote
+   - Create PR with title: `feat(scope): summary`
+   - Use PR template (see below) with implementation summary and checklist
+   - Auto-link to issue using `Fixes #<issue-number>` or `Closes #<issue-number>` in PR description
+
+5. **Review & Merge**
+   - Request review from team
+   - Iterate on feedback
+   - Ensure all CI checks pass (build, tests, linting)
+   - Squash merge when approved
+   - Issue is automatically closed when PR merges
+
+6. **Post-Merge**
+   - Verify issue is closed
+   - Update documentation if needed (CLAUDE.md, README)
+   - Tag release if applicable
+
+### Local State Files (Optional)
+
+While GitHub issues are the primary source of truth, you may optionally maintain local markdown files in `state/` for:
+- Detailed design documents that are too large for GitHub issues
+- End-of-day summary documents
+- Architecture decision records (ADRs)
+- Migration guides
+
+**Note:** When Claude Code is asked to implement a feature, it should always check for an existing GitHub issue first. If no issue exists, Claude Code should ask the user whether to create one or use a local state file.
+
+## GitHub Issue Template
+
+When creating issues, use this structure:
+
+### Title Format
 ```
-state/
-├── completed/                    # Completed requirements with timestamps
-│   ├── req-YYYY-MM-DD-*.md
-│   └── ...
-├── pending/                      # Active requirements (if any)
-│   └── req-YYYY-MM-DD-*.md
-├── YYYY-MM-DD-final-state.md    # End-of-day summary documents
-└── requirements-template.md      # Template for new requirements
+[Area] Short requirement summary
 ```
+Examples:
+- `[Frontend] Add rerank score badges to chat messages`
+- `[Backend] Implement document versioning in Qdrant`
+- `[Infra] Add Docker Compose service for Redis`
 
-### Requirement Lifecycle
+### Labels
+- **Area**: `area/frontend`, `area/backend`, `area/infra`, `area/docs`
+- **Type**: `type/feature`, `type/bug`, `type/chore`, `type/enhancement`
+- **Status**: `status/ready`, `status/in-progress`, `status/blocked`
+- **Priority**: `priority/high`, `priority/medium`, `priority/low`
 
-#### 1. Creating a New Requirement
-
-Create a new requirement file in `state/` with naming convention:
-```
-req-YYYY-MM-DD-short-description.md
-```
-
-Example: `req-2025-11-06-ui-left-nav.md`
-
-Use the template structure:
-- **Date Created**: Creation timestamp
-- **Status**: 🚧 IN PROGRESS | ✅ COMPLETED
-- **Priority**: High | Medium | Low
-- **Estimated Effort**: Time estimate
-- **Goal**: Clear objective statement
-- **Scope**: What's included/excluded
-- **Dependencies**: Upstream/downstream requirements
-- **Acceptance Criteria**: Measurable completion criteria
-
-#### 2. Working on a Requirement
-
-While implementing:
-- Keep status as `🚧 IN PROGRESS`
-- Update the file with implementation notes as you work
-- Track files created/modified
-- Document design decisions and technical choices
-
-#### 3. Completing a Requirement
-
-When implementation is complete:
-
-1. **Update Status Fields**:
-   ```markdown
-   **Status:** ✅ COMPLETED
-   **Actual Effort:** ~X hours
-   **Implemented:** YYYY-MM-DD
-   **Implementation Time:** HH:MM - HH:MM UTC
-   ```
-
-2. **Add Implementation Summary Section**:
-   ```markdown
-   ## Implementation Summary
-
-   **Completed on:** Month Day, Year
-
-   ### What Was Implemented
-   ✅ Feature 1 description
-   ✅ Feature 2 description
-
-   ### Files Created (N new)
-   1. path/to/file.ext — Line count, description
-
-   ### Files Modified (N)
-   1. path/to/file.ext — Changes made (X lines added)
-
-   ### Build Status
-   ✅ All tests passing / Build successful
-
-   ### Testing Performed
-   ✅ Test type performed
-
-   ### Design Decisions
-   **1. Decision Name**
-   - Details
-   - Rationale
-   ```
-
-3. **Move to Completed Directory**:
-   ```bash
-   mv state/req-YYYY-MM-DD-*.md state/completed/
-   ```
-
-4. **Update End-of-Day State Document**:
-   - If doesn't exist, create `state/YYYY-MM-DD-final-state.md`
-   - Add completed requirement to the summary
-   - Update overall project status
-
-#### 4. Timestamp Format
-
-All timestamps should use:
-- **Date**: `YYYY-MM-DD` format (e.g., `2025-11-06`)
-- **Time**: `HH:MM - HH:MM UTC` format when specific times needed
-- **Completed on**: Human-readable format (e.g., "November 6, 2025")
-
-### Example Completed Requirement Header
+### Issue Body Template
 
 ```markdown
-# Requirement: Display Rerank Metadata in Chat UI
+## Context
+[Why is this needed? What problem does it solve?]
 
-**Date Created:** 2025-11-06
-**Status:** ✅ COMPLETED
-**Priority:** Medium
-**Estimated Effort:** 2-3 hours
-**Actual Effort:** ~2 hours
-**Implemented:** 2025-11-06
-**Implementation Time:** 19:30 - 21:30 UTC
+## Requirements
+[What needs to be built or changed?]
+- Requirement 1
+- Requirement 2
+- Requirement 3
 
----
+## Out of Scope
+[What is explicitly NOT included in this issue?]
+- Out of scope item 1
+- Out of scope item 2
 
-## Implementation Summary
+## Acceptance Criteria
+[How will we know this is complete? Measurable criteria.]
+- [ ] Criterion 1: Specific, testable condition
+- [ ] Criterion 2: Specific, testable condition
+- [ ] Criterion 3: Specific, testable condition
 
-**Completed on:** November 6, 2025
+## Test Plan
+[How should this be tested?]
+- [ ] Unit tests added for X
+- [ ] Integration tests cover Y
+- [ ] Manual testing: steps to verify
 
-### What Was Implemented
-...
+## Impact & Risk
+**Impact**: [High/Medium/Low - who/what is affected?]
+**Risk**: [High/Medium/Low - what could go wrong?]
+**Rollback Plan**: [How to revert if needed]
+
+## Links & References
+- Related issue: #123
+- Design doc: [link to state/ file if applicable]
+- External reference: [link]
 ```
 
-### Daily State Documents
+### Example Issue
 
-At the end of each significant work session, create or update `state/YYYY-MM-DD-final-state.md` with:
+```markdown
+Title: [Frontend] Display rerank scores in chat messages
 
-- **Executive Summary**: Overview of what was accomplished
-- **Implementation Summary**: Detailed breakdown of each completed requirement
-- **Complete File Inventory**: All files created/modified
-- **Architecture Overview**: System architecture and stack
-- **Testing Status**: Build and test results
-- **Completed Requirements**: List with checkmarks
-- **Known Limitations**: Current constraints
-- **Future Enhancements**: Planned improvements
-- **Summary Statistics**: Total files changed, lines of code, effort
+Labels: area/frontend, type/feature, priority/medium
 
-This provides a comprehensive snapshot for context restoration and project status tracking.
+## Context
+Users need visibility into which results were reranked and their scores to understand result quality.
 
-### Benefits of This Workflow
+## Requirements
+- Display rerank badge on messages that were reranked
+- Show rerank score on hover or click
+- Add visual indicator (icon/color) for reranked results
 
-1. **Context Preservation**: Detailed implementation history for AI assistants
-2. **Progress Tracking**: Clear view of what's done vs. pending
-3. **Knowledge Base**: Design decisions and rationale documented
-4. **Onboarding**: New developers can understand the evolution
-5. **Debugging**: Trace when and why changes were made
+## Out of Scope
+- Backend changes to rerank logic
+- Rerank provider configuration UI
+
+## Acceptance Criteria
+- [ ] Reranked messages display a badge/icon
+- [ ] Hovering badge shows numeric rerank score
+- [ ] Visual design matches existing UI patterns
+- [ ] Works with all rerank providers (Cohere, Jina, Voyage)
+
+## Test Plan
+- [ ] Unit tests for badge component
+- [ ] Manual testing with all rerank providers enabled
+
+## Impact & Risk
+**Impact**: Medium - improves UX, no breaking changes
+**Risk**: Low - purely additive frontend change
+**Rollback Plan**: Revert PR
+
+## Links & References
+- Related: #45 (Rerank provider support)
+```
+
+## How Claude Code Pulls Specs
+
+When Claude Code is asked to implement a feature:
+
+1. **Locate Repository Info**
+   - Determine repo owner/name from git remote (e.g., `sshibani/rag-sample`)
+   - Use `gh` CLI to interact with GitHub API
+
+2. **Find the Issue**
+   - Search by issue number: `gh issue view <number>`
+   - Search by title: `gh issue list --search "title keywords"`
+   - Search by label: `gh issue list --label "status/ready"`
+   - Parse issue body, extract requirements and acceptance criteria
+
+3. **Create Implementation Plan**
+   - Analyze requirements and break into tasks
+   - Consider dependencies, technical approach
+   - Post plan as comment on issue:
+     ```bash
+     gh issue comment <number> --body "## Implementation Plan
+
+     1. Task 1
+     2. Task 2
+     3. Task 3
+
+     Estimated effort: X hours"
+     ```
+
+4. **Track Progress**
+   - Update issue with progress comments
+   - Reference issue in all commits: `feat: implement X (#123)`
+   - Link PR to issue: `Fixes #123` in PR description
+
+5. **Close on Completion**
+   - PR merge automatically closes linked issue
+   - Final comment summarizes implementation
+
+## Tooling Instructions for Claude Code
+
+**When asked to implement a feature or fix:**
+
+1. **Check for Existing Issue**
+   ```bash
+   # Search for related issues
+   gh issue list --search "keyword" --label "status/ready"
+
+   # View specific issue
+   gh issue view 123
+   ```
+
+2. **If No Issue Exists**
+   - Ask user: "Should I create a GitHub issue for this, or use a local state file?"
+   - If GitHub: Create issue with template
+     ```bash
+     gh issue create --title "[Area] Title" --body "$(cat issue-template.md)" --label "area/X,type/feature"
+     ```
+   - If local: Create `state/YYYY-MM-DD-short-desc.md`
+
+3. **Read Issue Spec**
+   - Use `gh issue view <number>` to fetch full issue body
+   - Parse markdown to extract:
+     - Requirements
+     - Acceptance criteria
+     - Test plan
+     - Out of scope items
+
+4. **Create Implementation Plan**
+   - Post plan as issue comment before coding
+   - Get user approval if plan is complex
+
+5. **Implement with Branch**
+   - Create feature branch: `feature/<slug>-<issue-number>`
+   - Make commits referencing issue
+   - Push and create PR linking to issue
+
+6. **Never Start Without Spec**
+   - If user says "implement X" but no issue exists, ask to create one first
+   - GitHub issues provide: traceability, discussion, project management integration
+
+## Fallback: Local State Files
+
+If GitHub is unavailable or the user prefers local files:
+
+1. **Create Local Spec**
+   - File: `state/req-YYYY-MM-DD-short-description.md`
+   - Use similar template structure as GitHub issues
+   - Include: Context, Requirements, Acceptance Criteria, Test Plan
+
+2. **Track Locally**
+   - Move to `state/completed/` when done
+   - Reference in commit messages: `feat: implement X (state/req-2025-11-07-X.md)`
+
+3. **Prompt for GitHub Migration**
+   - After completion, ask: "Should I create a GitHub issue to track this work retroactively?"
+   - Helps maintain centralized project history
+
+4. **When to Use Local Files**
+   - GitHub API unavailable
+   - Private/sensitive work not ready for team visibility
+   - Rapid prototyping before formalizing requirements
+   - Detailed design docs that supplement GitHub issues
 
 ## Git Workflow
 
@@ -386,69 +489,96 @@ This project follows a feature-branch workflow with PR-based reviews and squash 
 
 ### Branch Strategy
 
-For each requirement implementation:
+For each GitHub issue implementation:
 
 1. **Create Feature Branch**
    ```bash
-   # Branch naming: feature/req-YYYY-MM-DD-short-description
-   git checkout -b feature/req-2025-11-06-admin-controls
+   # Branch naming: feature/<short-issue-slug>-<issue-number>
+   git checkout -b feature/admin-controls-42
    ```
 
 2. **Commit Changes to Branch**
    - Make regular commits as you implement
-   - Use descriptive commit messages
-   - Reference requirement file in commits
+   - Use conventional commit format
+   - **Always include issue number in commits**
    ```bash
    git add .
-   git commit -m "Add admin stats component for req-2025-11-06-admin-controls"
-   git commit -m "Add admin actions with confirmations"
-   git commit -m "Integrate admin components into Settings page"
+   git commit -m "feat(web): add admin stats component (#42)"
+   git commit -m "feat(web): add admin actions with confirmations (#42)"
+   git commit -m "feat(web): integrate admin components into Settings page (#42)"
    ```
 
 3. **Push Branch to Remote**
    ```bash
-   git push -u origin feature/req-2025-11-06-admin-controls
+   git push -u origin feature/admin-controls-42
    ```
 
 4. **Create Pull Request**
    - Use GitHub CLI or web interface
+   - **Auto-link to issue** using `Fixes #<issue-number>` or `Closes #<issue-number>`
    ```bash
-   gh pr create --title "Feature: Admin Controls for Datastore" \
-     --body "$(cat state/req-2025-11-06-admin-controls.md)"
+   gh pr create --title "feat(web): Admin controls for datastore management" \
+     --body "Fixes #42"
    ```
 
    **PR Description Template**:
    ```markdown
-   ## Requirement
-   Implements: `state/req-2025-11-06-admin-controls.md`
+   Fixes #<issue-number>
 
    ## Summary
-   [Brief description of changes]
+   [1-2 sentence description of what this PR does]
 
-   ## Changes
+   ## Scope of Change
    - [ ] Backend changes
    - [ ] Frontend changes
-   - [ ] Tests added/updated
-   - [ ] Documentation updated
+   - [ ] Database/infrastructure changes
+   - [ ] API changes (breaking/non-breaking)
+
+   ## Implementation Details
+   ### What Was Implemented
+   - Feature/fix 1 with rationale
+   - Feature/fix 2 with rationale
+   - Feature/fix 3 with rationale
+
+   ### Files Changed
+   **Created (N files)**
+   - `path/to/new/file.ts` - Purpose and description
+
+   **Modified (N files)**
+   - `path/to/file.ts` - What changed and why
+
+   ### Design Decisions
+   1. **Decision**: Why this approach was chosen
+   2. **Alternative Considered**: Why it was rejected
 
    ## Testing
-   - [ ] All tests pass
-   - [ ] Build succeeds
+   - [ ] Unit tests added/updated
+   - [ ] Integration tests added/updated
    - [ ] Manual testing performed
+   - [ ] All tests pass locally
+   - [ ] Build succeeds without errors
+
+   ## Screenshots / Logs
+   [If applicable, add screenshots or relevant logs]
+
+   ## Breaking Changes
+   [List any breaking changes, or write "None"]
+
+   ## Rollback Plan
+   [How to revert this change if needed]
 
    ## Acceptance Criteria
+   (From issue #<issue-number>)
    - [ ] Criterion 1 met
    - [ ] Criterion 2 met
-
-   ## Screenshots/Demo
-   [If applicable]
+   - [ ] Criterion 3 met
    ```
 
 5. **Review and Validation**
 
    Before merging, verify all conditions are met:
 
-   **Functional Criteria** (from requirement file):
+   **Functional Criteria** (from GitHub issue):
    - All acceptance criteria completed
    - Manual testing confirms expected behavior
    - Edge cases handled
@@ -463,8 +593,8 @@ For each requirement implementation:
    - [ ] Code follows project conventions
    - [ ] Environment variables documented in `.env.example`
    - [ ] API changes documented in CLAUDE.md
-   - [ ] Requirement file updated with implementation summary
-   - [ ] Requirement file moved to `state/completed/`
+   - [ ] PR description includes implementation summary
+   - [ ] All acceptance criteria from issue are checked off
 
 6. **Squash Merge**
 
@@ -482,9 +612,9 @@ For each requirement implementation:
 
    **Squash Commit Message Format**:
    ```
-   feat: Add admin controls for datastore management (#PR_NUMBER)
+   feat(scope): Add admin controls for datastore management (#PR_NUMBER)
 
-   Implements state/req-2025-11-06-admin-controls.md
+   Fixes #42
 
    - Add AdminStats component with collection overview
    - Add AdminActions with flush/recreate/delete operations
@@ -497,34 +627,59 @@ For each requirement implementation:
    Build and tests passing.
    ```
 
+7. **Post-Merge Actions**
+
+   After PR is merged:
+   - [ ] Verify issue is automatically closed
+   - [ ] Update CLAUDE.md if API or architecture changed
+   - [ ] Update README if user-facing features added
+   - [ ] Tag release if applicable (`git tag v1.2.3`)
+   - [ ] Clean up local branch: `git branch -d feature/admin-controls-42`
+   - [ ] Pull latest main: `git checkout main && git pull`
+
 ### Branch Naming Conventions
 
-- **Features**: `feature/req-YYYY-MM-DD-description` or `feature/description`
-- **Bugfixes**: `fix/issue-description` or `fix/bug-description`
-- **Hotfixes**: `hotfix/critical-issue`
-- **Refactoring**: `refactor/component-name`
-- **Documentation**: `docs/topic`
+- **Features**: `feature/<short-slug>-<issue-number>` (e.g., `feature/admin-controls-42`)
+- **Bugfixes**: `fix/<short-slug>-<issue-number>` (e.g., `fix/uuid-format-43`)
+- **Hotfixes**: `hotfix/<critical-issue>-<issue-number>` (e.g., `hotfix/auth-bypass-44`)
+- **Refactoring**: `refactor/<component>-<issue-number>` (e.g., `refactor/query-pipeline-45`)
+- **Documentation**: `docs/<topic>-<issue-number>` (e.g., `docs/api-reference-46`)
+- **Chores**: `chore/<task>-<issue-number>` (e.g., `chore/upgrade-deps-47`)
+
+**Always include the issue number** to maintain traceability.
 
 ### Commit Message Guidelines
 
-Follow conventional commits format:
+Follow conventional commits format with **scope and issue number**:
 
-- `feat:` New feature
-- `fix:` Bug fix
-- `refactor:` Code refactoring
-- `docs:` Documentation changes
-- `test:` Test additions or modifications
-- `chore:` Build process or auxiliary tool changes
-- `style:` Code style changes (formatting, etc.)
+- `feat(scope):` New feature
+- `fix(scope):` Bug fix
+- `refactor(scope):` Code refactoring
+- `docs(scope):` Documentation changes
+- `test(scope):` Test additions or modifications
+- `chore(scope):` Build process or auxiliary tool changes
+- `style(scope):` Code style changes (formatting, etc.)
+
+**Format**: `type(scope): description (#issue-number)`
+
+**Common scopes**:
+- `web` - Frontend changes
+- `api` - Backend API changes
+- `core` - Core library/logic changes
+- `infra` - Infrastructure/deployment changes
+- `deps` - Dependency updates
 
 Examples:
 ```bash
-git commit -m "feat: add admin debug search component"
-git commit -m "fix: resolve UUID format error in Qdrant upsert"
-git commit -m "refactor: extract confirmation dialog to reusable component"
-git commit -m "docs: update API endpoints in CLAUDE.md"
-git commit -m "test: add integration tests for admin endpoints"
+git commit -m "feat(web): add admin debug search component (#42)"
+git commit -m "fix(core): resolve UUID format error in Qdrant upsert (#43)"
+git commit -m "refactor(web): extract confirmation dialog to reusable component (#44)"
+git commit -m "docs(api): update API endpoints in CLAUDE.md (#45)"
+git commit -m "test(api): add integration tests for admin endpoints (#42)"
+git commit -m "chore(deps): upgrade Qdrant client to v1.8 (#46)"
 ```
+
+**Important**: Always include the issue number `(#N)` at the end of the commit message.
 
 ### Merge Strategy Rationale
 
@@ -534,58 +689,94 @@ git commit -m "test: add integration tests for admin endpoints"
 2. **Atomic Changes**: Each merged PR represents one complete feature/fix
 3. **Easy Revert**: Can revert entire features with single commit
 4. **Readable Log**: `git log` shows feature-level changes, not work-in-progress commits
-5. **Requirement Traceability**: Squash commit message links directly to requirement file
+5. **Issue Traceability**: Squash commit message links directly to GitHub issue via `Fixes #N`
+6. **Automatic Closure**: Using `Fixes #N` in squash commit automatically closes the issue
 
 **When NOT to Squash**:
 - Large features that benefit from preserving intermediate milestones
 - Multiple collaborators where attribution is important
 - When commit history provides valuable context (discuss in PR)
+- Security patches where audit trail is critical
 
 ### Example Full Workflow
 
 ```bash
-# 1. Start new requirement
+# 1. Check for GitHub issue (or create one)
+gh issue list --label "status/ready"
+gh issue view 42  # Read the issue spec
+
+# 2. Post implementation plan as comment
+gh issue comment 42 --body "## Implementation Plan
+1. Add admin components
+2. Add API proxy routes
+3. Integrate into Settings page
+Estimated: 3 hours"
+
+# 3. Create feature branch
 git checkout main
 git pull origin main
-git checkout -b feature/req-2025-11-06-admin-controls
+git checkout -b feature/admin-controls-42
 
-# 2. Implement feature with commits
+# 4. Implement feature with commits (include issue number)
 git add web/src/components/admin/
-git commit -m "feat: add admin components"
+git commit -m "feat(web): add admin components (#42)"
 
 git add web/src/app/api/admin/
-git commit -m "feat: add admin API proxy routes"
+git commit -m "feat(web): add admin API proxy routes (#42)"
 
 git add web/src/app/settings/page.tsx
-git commit -m "feat: integrate admin controls into Settings page"
+git commit -m "feat(web): integrate admin controls into Settings page (#42)"
 
-# 3. Run validation
+# 5. Run validation
 cd web && npm run build && npm run lint
 cd ../rag-app && pytest && ruff check src/
 
-# 4. Update requirement file
-git add state/req-2025-11-06-admin-controls.md
-git commit -m "docs: complete requirement implementation summary"
+# 6. Update documentation if needed
+git add CLAUDE.md
+git commit -m "docs(api): add admin endpoints to CLAUDE.md (#42)"
 
-git add state/completed/
-git commit -m "docs: move requirement to completed"
+# 7. Push and create PR (auto-link to issue)
+git push -u origin feature/admin-controls-42
+gh pr create \
+  --title "feat(web): Admin controls for datastore management" \
+  --body "Fixes #42
 
-# 5. Push and create PR
-git push -u origin feature/req-2025-11-06-admin-controls
-gh pr create --title "Feature: Admin Controls for Datastore" --fill
+## Summary
+Adds admin controls to Settings page for managing Qdrant datastore.
 
-# 6. After review approval, squash merge
+## Implementation Details
+- AdminStats component shows collection overview
+- AdminActions provides flush/recreate/delete operations
+- AdminDebugSearch enables vector query testing
+- 9 new API proxy routes
+
+## Testing
+- [x] Build passes
+- [x] Linting passes
+- [x] Manual testing performed
+
+## Acceptance Criteria
+- [x] All criteria from issue #42 met"
+
+# 8. After review approval, squash merge
 gh pr merge --squash --delete-branch
 
-# 7. Clean up local branch
+# 9. Verify issue closed and clean up
+gh issue view 42  # Should show "Closed"
 git checkout main
 git pull origin main
-git branch -d feature/req-2025-11-06-admin-controls
+git branch -d feature/admin-controls-42
 ```
 
 ### PR Review Checklist
 
 Use this checklist when reviewing PRs:
+
+**Issue Linkage**
+- [ ] PR is linked to issue via `Fixes #N` or `Closes #N`
+- [ ] PR title follows convention: `type(scope): description`
+- [ ] All commits reference issue number `(#N)`
+- [ ] All acceptance criteria from issue are addressed
 
 **Code Quality**
 - [ ] Code is readable and well-structured
@@ -598,18 +789,21 @@ Use this checklist when reviewing PRs:
 - [ ] Tests added for new functionality
 - [ ] Edge cases covered
 - [ ] All tests pass locally and in CI
+- [ ] Manual testing performed and documented in PR
 
 **Documentation**
-- [ ] CLAUDE.md updated if needed
+- [ ] CLAUDE.md updated if needed (API changes, architecture, workflow)
 - [ ] API changes documented
 - [ ] Environment variables in `.env.example`
-- [ ] Requirement file has implementation summary
+- [ ] PR description includes implementation summary
+- [ ] README updated if user-facing features added
 
 **Integration**
 - [ ] No merge conflicts
 - [ ] Builds successfully
-- [ ] No breaking changes to existing features
+- [ ] No breaking changes (or clearly documented)
 - [ ] Backend and frontend in sync
+- [ ] Dependencies updated if needed
 
 ## Important Notes
 
