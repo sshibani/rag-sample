@@ -1,0 +1,11 @@
+This is a sample text file for testing document loading.
+
+It contains multiple lines and paragraphs to test text extraction.
+
+The file includes information about various topics such as:
+- Machine learning
+- Natural language processing
+- Vector databases
+- Retrieval-augmented generation
+
+This content will be used to test the document loaders and extractors.

@@ -41,6 +41,7 @@ dev = [
     "pytest>=8.1",
     "pytest-asyncio>=0.23",
     "pytest-mock>=3.12",
+    "pytest-cov>=4.0",
     "ruff>=0.3",
     "mypy>=1.8"
 ]
@@ -48,3 +49,21 @@ dev = [
 [tool.setuptools.packages.find]
 where = ["src"]
 include = ["*"]
+
+[tool.coverage.run]
+source = ["src"]
+omit = [
+    "*/tests/*",
+    "*/__pycache__/*",
+    "*/venv/*",
+    "*/.venv/*"
+]
+
+[tool.coverage.report]
+precision = 2
+show_missing = true
+skip_covered = false
+fail_under = 79.5
+
+[tool.coverage.html]
+directory = "htmlcov"
