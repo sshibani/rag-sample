@@ -6,6 +6,7 @@ import { useState, useEffect } from "react";
 import Sidebar from "@/components/layout/Sidebar";
 import { Menu } from "lucide-react";
 import { ThemeProvider } from "@/providers/ThemeProvider";
+import Link from "next/link";
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
@@ -67,9 +68,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                     {APP_NAME}
                   </h1>
                 </div>
-                <span className="rounded-full bg-gray-100 px-3 py-1 text-xs uppercase tracking-wide text-gray-700 dark:bg-slate-800 dark:text-slate-300">
+                <Link
+                  href="/chat"
+                  className="rounded-full bg-gray-100 px-3 py-1 text-xs uppercase tracking-wide text-gray-700 dark:bg-slate-800 dark:text-slate-300 hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:focus:ring-offset-slate-950"
+                  aria-label="Navigate to chat"
+                >
                   RAG Playground
-                </span>
+                </Link>
               </div>
             </header>
 
