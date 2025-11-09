@@ -18,6 +18,7 @@ from api.schemas import (
     QueryResponseMeta,
     RetrievedChunk,
 )
+from api.web_ingest import router as web_ingest_router
 from config.settings import get_settings
 from data.extractors import detect_file_type, extract_text_from_docx, extract_text_from_pdf
 from data.loaders import document_from_text
@@ -30,6 +31,7 @@ from vectorstore.qdrant_store import QdrantVectorStore
 
 app = FastAPI(title="RAG Sample API")
 app.include_router(admin_router)
+app.include_router(web_ingest_router)
 LOGGER = get_logger("api")
 
 

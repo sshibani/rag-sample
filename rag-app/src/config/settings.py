@@ -88,6 +88,30 @@ class Settings(BaseModel):
     jina_api_key: Optional[str] = Field(default=None, alias="JINA_API_KEY")
     voyage_api_key: Optional[str] = Field(default=None, alias="VOYAGE_API_KEY")
 
+    # Web scraping settings
+    web_scraper_user_agent: str = Field(default="RAGBot/1.0", alias="WEB_SCRAPER_USER_AGENT")
+    web_scraper_timeout_seconds: int = Field(default=10, alias="WEB_SCRAPER_TIMEOUT_SECONDS", ge=1)
+    web_scraper_max_retries: int = Field(default=3, alias="WEB_SCRAPER_MAX_RETRIES", ge=1)
+
+    # Wikipedia connector settings
+    wikipedia_enabled: bool = Field(default=True, alias="WIKIPEDIA_ENABLED")
+    wikipedia_language: str = Field(default="en", alias="WIKIPEDIA_LANGUAGE")
+    rate_limit_wikipedia: int = Field(default=50, alias="RATE_LIMIT_WIKIPEDIA", ge=1)
+
+    # Google Search settings
+    google_search_enabled: bool = Field(default=False, alias="GOOGLE_SEARCH_ENABLED")
+    google_api_key: Optional[str] = Field(default=None, alias="GOOGLE_API_KEY")
+    google_search_engine_id: Optional[str] = Field(default=None, alias="GOOGLE_SEARCH_ENGINE_ID")
+    google_max_results: int = Field(default=10, alias="GOOGLE_MAX_RESULTS", ge=1, le=100)
+    google_fetch_full_content: bool = Field(default=False, alias="GOOGLE_FETCH_FULL_CONTENT")
+
+    # Cache settings
+    cache_enabled: bool = Field(default=True, alias="CACHE_ENABLED")
+    cache_db_path: str = Field(default=".cache/web_content.db", alias="CACHE_DB_PATH")
+    cache_ttl_wikipedia: int = Field(default=86400, alias="CACHE_TTL_WIKIPEDIA", ge=0)  # 24 hours
+    cache_ttl_google: int = Field(default=604800, alias="CACHE_TTL_GOOGLE", ge=0)  # 7 days
+    cache_ttl_web: int = Field(default=604800, alias="CACHE_TTL_WEB", ge=0)  # 7 days
+
     model_config = ConfigDict(populate_by_name=True)
 
     @model_validator(mode="after")
