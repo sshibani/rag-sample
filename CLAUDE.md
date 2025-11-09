@@ -70,10 +70,10 @@ uvicorn api.server:app --reload --host 0.0.0.0 --port 8000
 **Run Tests:**
 ```bash
 cd rag-app
-pytest                    # Run all tests
-pytest tests/test_ingest.py  # Run specific test file
-pytest -v                 # Verbose output
-pytest -k "test_name"     # Run tests matching pattern
+.venv/bin/python -m pytest                    # Run all tests
+.venv/bin/python -m pytest tests/test_ingest.py  # Run specific test file
+.venv/bin/python -m pytest -v                 # Verbose output
+.venv/bin/python -m pytest -k "test_name"     # Run tests matching pattern
 ```
 
 **Code Quality:**
@@ -655,7 +655,7 @@ For each GitHub issue implementation:
 
    **Technical Criteria**:
    - [ ] Build passes (`npm run build` for frontend, no import errors for backend)
-   - [ ] Tests pass (`pytest` for backend, `npm test` for frontend if applicable)
+   - [ ] Tests pass (`.venv/bin/python -m pytest` for backend, `npm test` for frontend if applicable)
    - [ ] Linting passes (`ruff check` for backend, `npm run lint` for frontend)
    - [ ] Type checking passes (`mypy src/` for backend, TypeScript compilation for frontend)
    - [ ] No console errors or warnings
@@ -798,7 +798,7 @@ git commit -m "feat(web): integrate admin controls into Settings page (#42)"
 
 # 5. Run validation
 cd web && npm run build && npm run lint
-cd ../rag-app && pytest && ruff check src/
+cd ../rag-app && .venv/bin/python -m pytest && ruff check src/
 
 # 6. Update documentation if needed
 git add CLAUDE.md
