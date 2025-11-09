@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import time
+from collections import OrderedDict
 from typing import Dict, Optional
 from urllib.parse import urlparse
 from urllib.robotparser import RobotFileParser
@@ -17,6 +18,7 @@ from connectors.base import (
     ConnectorNetworkError,
     ConnectorTimeoutError,
 )
+from connectors.url_validator import SSRFProtectionError, validate_url_safe
 from data.loaders import Document, document_from_text
 from utils.logging import get_logger
 
@@ -43,6 +45,10 @@ def _get_cache_manager():
     return CacheManager
 
 
+# Maximum size for robots.txt cache (LRU)
+MAX_ROBOTS_CACHE_SIZE = 1000
+
+
 class WebExtractor:
     """
     Extract clean text content from web URLs.
@@ -58,6 +64,7 @@ class WebExtractor:
         max_retries: Optional[int] = None,
         respect_robots_txt: bool = True,
         use_cache: Optional[bool] = None,
+        allow_private_ips: bool = False,
     ):
         """
         Initialize WebExtractor.
@@ -68,15 +75,17 @@ class WebExtractor:
             max_retries: Maximum number of retry attempts
             respect_robots_txt: Whether to check robots.txt before fetching
             use_cache: Whether to use caching (default: from settings)
+            allow_private_ips: Allow private IPs (ONLY for testing, security risk!)
         """
         settings = get_settings()
         self.user_agent = user_agent or settings.web_scraper_user_agent
         self.timeout = timeout or settings.web_scraper_timeout_seconds
         self.max_retries = max_retries or settings.web_scraper_max_retries
         self.respect_robots_txt = respect_robots_txt
+        self.allow_private_ips = allow_private_ips
 
-        # Cache for robots.txt parsers
-        self._robots_cache: Dict[str, RobotFileParser] = {}
+        # LRU cache for robots.txt parsers (prevent memory leak)
+        self._robots_cache: OrderedDict[str, RobotFileParser] = OrderedDict()
 
         # Initialize cache
         self.use_cache = use_cache if use_cache is not None else settings.cache_enabled
@@ -100,7 +109,15 @@ class WebExtractor:
             ConnectorError: On fetch or extraction failures
             ConnectorTimeoutError: On timeout
             ConnectorNetworkError: On network errors
+            SSRFProtectionError: If URL fails SSRF validation
         """
+        # SECURITY: Validate URL for SSRF protection
+        try:
+            validate_url_safe(url, allow_private=self.allow_private_ips)
+        except SSRFProtectionError:
+            LOGGER.warning("SSRF protection blocked URL: %s", url)
+            raise
+
         # Check cache first
         if self.use_cache and self.cache:
             cached_doc = self.cache.get("web", url)
@@ -172,21 +189,29 @@ class WebExtractor:
         parsed = urlparse(url)
         base_url = f"{parsed.scheme}://{parsed.netloc}"
 
-        # Check cache
-        if base_url not in self._robots_cache:
+        # Check cache (LRU with max size)
+        if base_url in self._robots_cache:
+            # Move to end (most recently used)
+            self._robots_cache.move_to_end(base_url)
+            rp = self._robots_cache[base_url]
+        else:
             robots_url = f"{base_url}/robots.txt"
             rp = RobotFileParser()
             rp.set_url(robots_url)
 
             try:
                 rp.read()
-                self._robots_cache[base_url] = rp
             except Exception as exc:
                 LOGGER.debug("Failed to fetch robots.txt from %s: %s", base_url, exc)
                 # Allow if robots.txt is not accessible
                 return True
 
-        rp = self._robots_cache[base_url]
+            # Add to cache with LRU eviction
+            self._robots_cache[base_url] = rp
+            if len(self._robots_cache) > MAX_ROBOTS_CACHE_SIZE:
+                # Remove oldest entry
+                self._robots_cache.popitem(last=False)
+
         return rp.can_fetch(self.user_agent, url)
 
     def _fetch_html(self, url: str) -> str:
@@ -216,6 +241,15 @@ class WebExtractor:
                     allow_redirects=True,
                 )
                 response.raise_for_status()
+
+                # SECURITY: Validate content-type before processing
+                content_type = response.headers.get("Content-Type", "").lower()
+                if content_type and not any(
+                    ct in content_type for ct in ["text/html", "text/plain", "application/xhtml"]
+                ):
+                    LOGGER.warning("Unexpected content-type for %s: %s", url, content_type)
+                    # Still allow, but log warning
+
                 return response.text
 
             except requests.Timeout as exc:

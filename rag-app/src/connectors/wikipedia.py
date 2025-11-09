@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 import time
 from collections import deque
 from typing import Dict, Optional
@@ -38,7 +39,7 @@ def _get_cache_manager():
 
 class RateLimiter:
     """
-    Simple rate limiter using sliding window.
+    Thread-safe rate limiter using sliding window.
 
     Tracks request timestamps and enforces limit per minute.
     """
@@ -50,42 +51,54 @@ class RateLimiter:
         Args:
             max_requests_per_minute: Maximum allowed requests per minute
         """
+        if max_requests_per_minute <= 0:
+            raise ValueError("max_requests_per_minute must be positive")
+
         self.max_requests = max_requests_per_minute
         self.window_seconds = 60
         self.requests: deque[float] = deque()
+        self._lock = threading.Lock()  # Thread safety
 
     def acquire(self) -> None:
         """
-        Acquire permission to make a request.
+        Acquire permission to make a request (thread-safe).
 
         Blocks if rate limit would be exceeded.
 
         Raises:
             ConnectorRateLimitError: If unable to acquire after waiting
         """
-        now = time.time()
+        with self._lock:
+            now = time.time()
 
-        # Remove requests outside the window
-        while self.requests and self.requests[0] < now - self.window_seconds:
-            self.requests.popleft()
+            # Remove requests outside the window
+            while self.requests and self.requests[0] < now - self.window_seconds:
+                self.requests.popleft()
 
-        # Check if we're at the limit
-        if len(self.requests) >= self.max_requests:
-            # Calculate wait time
-            oldest_request = self.requests[0]
-            wait_time = (oldest_request + self.window_seconds) - now
+            # Check if we're at the limit
+            if len(self.requests) >= self.max_requests:
+                # Calculate wait time
+                oldest_request = self.requests[0]
+                wait_time = (oldest_request + self.window_seconds) - now
 
-            if wait_time > 0:
-                LOGGER.debug("Rate limit reached, waiting %.2f seconds", wait_time)
-                time.sleep(wait_time)
+                if wait_time > 0:
+                    # Cap wait time to prevent denial of service
+                    max_wait = self.window_seconds * 2
+                    if wait_time > max_wait:
+                        raise ConnectorRateLimitError(
+                            f"Rate limit exceeded, required wait {wait_time:.1f}s exceeds max {max_wait}s"
+                        )
 
-                # Clean up again after waiting
-                now = time.time()
-                while self.requests and self.requests[0] < now - self.window_seconds:
-                    self.requests.popleft()
+                    LOGGER.debug("Rate limit reached, waiting %.2f seconds", wait_time)
+                    time.sleep(wait_time)
 
-        # Record this request
-        self.requests.append(now)
+                    # Clean up again after waiting
+                    now = time.time()
+                    while self.requests and self.requests[0] < now - self.window_seconds:
+                        self.requests.popleft()
+
+            # Record this request with current timestamp
+            self.requests.append(time.time())
 
 
 class WikipediaConnector:

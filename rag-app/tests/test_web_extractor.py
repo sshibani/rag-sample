@@ -69,6 +69,7 @@ class TestWebExtractor:
             max_retries=2,
             respect_robots_txt=False,  # Disable for tests
             use_cache=False,  # Disable caching for tests
+            allow_private_ips=True,  # Allow for testing (SECURITY: only for tests!)
         )
 
     @responses.activate

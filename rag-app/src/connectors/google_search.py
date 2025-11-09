@@ -14,6 +14,7 @@ from connectors.base import ConnectorAuthError, ConnectorError, ConnectorNetwork
 from connectors.web_extractor import WebExtractor
 from data.loaders import Document, document_from_text
 from utils.logging import get_logger
+from utils.sanitize import sanitize_api_key
 
 LOGGER = get_logger("google_search")
 
@@ -79,8 +80,10 @@ class GoogleSearchConnector:
         else:
             self.web_extractor = web_extractor
 
+        # SECURITY: Sanitize API keys in logs
         LOGGER.debug(
-            "Initialized GoogleSearchConnector (fetch_full_content=%s)",
+            "Initialized GoogleSearchConnector (api_key=%s, fetch_full_content=%s)",
+            sanitize_api_key(self.api_key),
             self.fetch_full_content,
         )
 
