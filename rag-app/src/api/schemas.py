@@ -98,6 +98,66 @@ class QueryResponse(BaseModel):
     model_config = ConfigDict(populate_by_name=True)
 
 
+# Web Ingestion Schemas
+
+
+class WikipediaIngestRequest(BaseModel):
+    """Request to ingest Wikipedia article."""
+
+    title: str = Field(..., description="Wikipedia article title")
+    language: Optional[str] = Field(default="en", description="Wikipedia language code")
+    embedding_provider: Optional[str] = Field(default=None, alias="embeddingProvider")
+    chunk_size: Optional[int] = Field(default=None, alias="chunkSize")
+    chunk_overlap: Optional[int] = Field(default=None, alias="chunkOverlap")
+    use_cache: Optional[bool] = Field(default=True, alias="useCache")
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class GoogleSearchIngestRequest(BaseModel):
+    """Request to ingest Google Search results."""
+
+    query: str = Field(..., description="Search query")
+    max_results: int = Field(default=10, ge=1, le=100, alias="maxResults")
+    fetch_full_content: Optional[bool] = Field(default=None, alias="fetchFullContent")
+    embedding_provider: Optional[str] = Field(default=None, alias="embeddingProvider")
+    chunk_size: Optional[int] = Field(default=None, alias="chunkSize")
+    chunk_overlap: Optional[int] = Field(default=None, alias="chunkOverlap")
+    use_cache: Optional[bool] = Field(default=True, alias="useCache")
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class URLIngestRequest(BaseModel):
+    """Request to ingest content from URLs."""
+
+    urls: List[str] = Field(..., description="List of URLs to ingest")
+    embedding_provider: Optional[str] = Field(default=None, alias="embeddingProvider")
+    chunk_size: Optional[int] = Field(default=None, alias="chunkSize")
+    chunk_overlap: Optional[int] = Field(default=None, alias="chunkOverlap")
+    use_cache: Optional[bool] = Field(default=True, alias="useCache")
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class WebIngestResult(BaseModel):
+    """Individual web ingestion result."""
+
+    source: str = Field(..., description="Source identifier (title, URL, etc.)")
+    source_type: str = Field(..., alias="sourceType")
+    chunks_added: int = Field(..., alias="chunksAdded")
+    error: Optional[str] = None
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class WebIngestResponse(BaseModel):
+    """Response from web ingestion endpoints."""
+
+    results: List[WebIngestResult]
+    total_chunks: int = Field(..., alias="totalChunks")
+    vector_dim: int = Field(..., alias="vectorDim")
+    collection: str
+    duration_ms: int = Field(..., alias="durationMs")
+    model_config = ConfigDict(populate_by_name=True)
+
+
 # Admin API Schemas
 
 
