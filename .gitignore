@@ -178,6 +178,9 @@ data/
 *.sqlite
 *.sqlite3
 
+# Local state files (planning, requirements, work-in-progress docs)
+state/
+
 # -------------------------
 # Images/Artifacts
 # -------------------------
