@@ -117,6 +117,68 @@ export interface DebugQueryResponse {
   tookMs?: number;
 }
 
+// Web Ingestion API types
+
+// Wikipedia Ingestion
+export interface WikipediaIngestRequest {
+  titles: string[];
+  language?: string;
+  includeSections?: boolean;
+  embeddingProvider?: string;
+  chunkSize?: number;
+}
+
+export interface WikipediaIngestResponse {
+  ingested: number;
+  chunksAdded: number;
+  durationMs: number;
+  sources: Array<{
+    title: string;
+    url: string;
+    chunks: number;
+  }>;
+}
+
+// Google Search Ingestion
+export interface GoogleSearchIngestRequest {
+  query: string;
+  maxResults?: number;
+  fetchFullContent?: boolean;
+  dateRange?: string;
+  embeddingProvider?: string;
+}
+
+export interface GoogleSearchIngestResponse {
+  query: string;
+  resultsFetched: number;
+  chunksAdded: number;
+  durationMs: number;
+  sources: Array<{
+    title: string;
+    url: string;
+    chunks: number;
+  }>;
+}
+
+// URL Ingestion
+export interface URLIngestRequest {
+  urls: string[];
+  embeddingProvider?: string;
+  chunkSize?: number;
+}
+
+export interface URLIngestResponse {
+  ingested: number;
+  chunksAdded: number;
+  durationMs: number;
+  sources: Array<{
+    title: string;
+    url: string;
+    chunks: number;
+  }>;
+  errors?: string[];
+}
+
 // Helper functions
 
 /**
