@@ -128,16 +128,25 @@ export interface WikipediaIngestRequest {
   chunkSize?: number;
 }
 
-export interface WikipediaIngestResponse {
-  ingested: number;
+// Web Ingestion Result (individual source result)
+export interface WebIngestResult {
+  source: string;
+  sourceType: string;
   chunksAdded: number;
-  durationMs: number;
-  sources: Array<{
-    title: string;
-    url: string;
-    chunks: number;
-  }>;
+  error?: string | null;
 }
+
+// Web Ingestion Response (common for all web ingestion endpoints)
+export interface WebIngestResponse {
+  results: WebIngestResult[];
+  totalChunks: number;
+  vectorDim: number;
+  collection: string;
+  durationMs: number;
+}
+
+// Wikipedia uses the common WebIngestResponse
+export type WikipediaIngestResponse = WebIngestResponse;
 
 // Google Search Ingestion
 export interface GoogleSearchIngestRequest {
@@ -148,17 +157,8 @@ export interface GoogleSearchIngestRequest {
   embeddingProvider?: string;
 }
 
-export interface GoogleSearchIngestResponse {
-  query: string;
-  resultsFetched: number;
-  chunksAdded: number;
-  durationMs: number;
-  sources: Array<{
-    title: string;
-    url: string;
-    chunks: number;
-  }>;
-}
+// Google Search uses the common WebIngestResponse
+export type GoogleSearchIngestResponse = WebIngestResponse;
 
 // URL Ingestion
 export interface URLIngestRequest {
@@ -167,17 +167,8 @@ export interface URLIngestRequest {
   chunkSize?: number;
 }
 
-export interface URLIngestResponse {
-  ingested: number;
-  chunksAdded: number;
-  durationMs: number;
-  sources: Array<{
-    title: string;
-    url: string;
-    chunks: number;
-  }>;
-  errors?: string[];
-}
+// URL ingestion uses the common WebIngestResponse
+export type URLIngestResponse = WebIngestResponse;
 
 // Helper functions
 

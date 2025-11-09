@@ -52,8 +52,10 @@ export default function WikipediaTab({ onToast }: WikipediaTabProps) {
 
       const data: WikipediaIngestResponse = await response.json();
       setResults(data);
+
+      const successCount = data.results.filter(r => !r.error).length;
       onToast({
-        message: `Successfully ingested ${data.ingested} article${data.ingested !== 1 ? 's' : ''} (${data.chunksAdded} chunks)`,
+        message: `Successfully ingested ${successCount} article${successCount !== 1 ? 's' : ''} (${data.totalChunks} chunks)`,
         variant: 'success',
       });
     } catch (err) {
@@ -176,9 +178,9 @@ export default function WikipediaTab({ onToast }: WikipediaTabProps) {
             Ingestion Results
           </h3>
           <ResultsTable
-            sources={results.sources}
+            results={results.results}
             durationMs={results.durationMs}
-            totalChunks={results.chunksAdded}
+            totalChunks={results.totalChunks}
           />
         </div>
       )}

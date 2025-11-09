@@ -106,12 +106,12 @@ export default function URLTab({ onToast }: URLTabProps) {
       const data: URLIngestResponse = await response.json();
       setResults(data);
 
-      const successCount = data.ingested;
-      const errorCount = data.errors?.length || 0;
+      const successCount = data.results.filter(r => !r.error).length;
+      const errorCount = data.results.filter(r => r.error).length;
       const message =
         errorCount > 0
-          ? `Ingested ${successCount} URL${successCount !== 1 ? 's' : ''} (${data.chunksAdded} chunks). ${errorCount} failed.`
-          : `Successfully ingested ${successCount} URL${successCount !== 1 ? 's' : ''} (${data.chunksAdded} chunks)`;
+          ? `Ingested ${successCount} URL${successCount !== 1 ? 's' : ''} (${data.totalChunks} chunks). ${errorCount} failed.`
+          : `Successfully ingested ${successCount} URL${successCount !== 1 ? 's' : ''} (${data.totalChunks} chunks)`;
 
       onToast({ message, variant: errorCount > 0 ? 'error' : 'success' });
     } catch (err) {
@@ -254,10 +254,9 @@ export default function URLTab({ onToast }: URLTabProps) {
             Ingestion Results
           </h3>
           <ResultsTable
-            sources={results.sources}
-            errors={results.errors}
+            results={results.results}
             durationMs={results.durationMs}
-            totalChunks={results.chunksAdded}
+            totalChunks={results.totalChunks}
           />
         </div>
       )}

@@ -49,8 +49,10 @@ export default function GoogleSearchTab({ onToast }: GoogleSearchTabProps) {
 
       const data: GoogleSearchIngestResponse = await response.json();
       setResults(data);
+
+      const successCount = data.results.filter(r => !r.error).length;
       onToast({
-        message: `Successfully ingested ${data.resultsFetched} result${data.resultsFetched !== 1 ? 's' : ''} (${data.chunksAdded} chunks)`,
+        message: `Successfully ingested ${successCount} result${successCount !== 1 ? 's' : ''} (${data.totalChunks} chunks)`,
         variant: 'success',
       });
     } catch (err) {
@@ -206,16 +208,13 @@ export default function GoogleSearchTab({ onToast }: GoogleSearchTabProps) {
       {/* Results */}
       {results && !loading && (
         <div>
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">
+          <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-4">
             Ingestion Results
           </h3>
-          <p className="text-sm text-gray-600 dark:text-slate-400 mb-4">
-            Query: <span className="font-medium text-gray-900 dark:text-slate-200">{results.query}</span>
-          </p>
           <ResultsTable
-            sources={results.sources}
+            results={results.results}
             durationMs={results.durationMs}
-            totalChunks={results.chunksAdded}
+            totalChunks={results.totalChunks}
           />
         </div>
       )}

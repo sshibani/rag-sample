@@ -1,27 +1,38 @@
 'use client';
 
 import { ExternalLink } from 'lucide-react';
+import type { WebIngestResult } from '@/lib/types';
 
 interface ResultsTableProps {
-  sources: Array<{
-    title: string;
-    url: string;
-    chunks: number;
-  }>;
-  errors?: string[];
+  results: WebIngestResult[];
   durationMs: number;
   totalChunks: number;
 }
 
-export default function ResultsTable({ sources, errors, durationMs, totalChunks }: ResultsTableProps) {
+export default function ResultsTable({ results, durationMs, totalChunks }: ResultsTableProps) {
+  // Helper to construct URL for Wikipedia articles
+  const getUrl = (result: WebIngestResult): string => {
+    if (result.sourceType === 'wikipedia') {
+      // Construct Wikipedia URL from title
+      const encodedTitle = encodeURIComponent(result.source.replace(/ /g, '_'));
+      return `https://en.wikipedia.org/wiki/${encodedTitle}`;
+    }
+    // For other types, source is already the URL
+    return result.source;
+  };
+
+  // Helper to get display name
+  const getDisplayName = (result: WebIngestResult): string => {
+    return result.source;
+  };
   return (
     <div className="space-y-4">
       {/* Summary Stats */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/20 p-4">
-          <p className="text-sm font-medium text-blue-600 dark:text-blue-400">Sources Ingested</p>
+          <p className="text-sm font-medium text-blue-600 dark:text-blue-400">Sources Processed</p>
           <p className="mt-1 text-2xl font-semibold text-blue-900 dark:text-blue-100">
-            {sources.length}
+            {results.filter(r => !r.error).length} / {results.length}
           </p>
         </div>
         <div className="rounded-lg border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-900/20 p-4">
@@ -58,44 +69,53 @@ export default function ResultsTable({ sources, errors, durationMs, totalChunks 
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-200 bg-white dark:divide-slate-700 dark:bg-slate-900">
-            {sources.map((source, i) => (
-              <tr key={i} className="hover:bg-gray-50 dark:hover:bg-slate-800/50">
-                <td className="px-6 py-4 text-sm font-medium text-gray-900 dark:text-slate-100">
-                  {source.title}
-                </td>
-                <td className="px-6 py-4 text-sm">
-                  <a
-                    href={source.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-blue-600 hover:underline dark:text-blue-400"
-                  >
-                    {source.url.length > 50 ? `${source.url.substring(0, 50)}...` : source.url}
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
-                </td>
-                <td className="px-6 py-4 text-sm text-gray-900 dark:text-slate-100">
-                  {source.chunks}
-                </td>
-                <td className="px-6 py-4 text-sm">
-                  <span className="inline-flex items-center rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-800 dark:bg-green-900/30 dark:text-green-400">
-                    ✓ Success
-                  </span>
-                </td>
-              </tr>
-            ))}
-            {errors && errors.map((error, i) => (
-              <tr key={`error-${i}`} className="bg-red-50 dark:bg-red-900/10">
-                <td className="px-6 py-4 text-sm text-gray-900 dark:text-slate-100" colSpan={3}>
-                  {error}
-                </td>
-                <td className="px-6 py-4 text-sm">
-                  <span className="inline-flex items-center rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-medium text-red-800 dark:bg-red-900/30 dark:text-red-400">
-                    ✗ Failed
-                  </span>
-                </td>
-              </tr>
-            ))}
+            {results.map((result, i) => {
+              const hasError = !!result.error;
+              const url = getUrl(result);
+              const displayName = getDisplayName(result);
+
+              return (
+                <tr
+                  key={i}
+                  className={hasError ? "bg-red-50 dark:bg-red-900/10" : "hover:bg-gray-50 dark:hover:bg-slate-800/50"}
+                >
+                  <td className="px-6 py-4 text-sm font-medium text-gray-900 dark:text-slate-100">
+                    {displayName}
+                  </td>
+                  <td className="px-6 py-4 text-sm">
+                    {hasError ? (
+                      <span className="text-red-600 dark:text-red-400 text-xs">
+                        {result.error}
+                      </span>
+                    ) : (
+                      <a
+                        href={url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-blue-600 hover:underline dark:text-blue-400"
+                      >
+                        {url.length > 50 ? `${url.substring(0, 50)}...` : url}
+                        <ExternalLink className="h-3 w-3" />
+                      </a>
+                    )}
+                  </td>
+                  <td className="px-6 py-4 text-sm text-gray-900 dark:text-slate-100">
+                    {result.chunksAdded}
+                  </td>
+                  <td className="px-6 py-4 text-sm">
+                    {hasError ? (
+                      <span className="inline-flex items-center rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-medium text-red-800 dark:bg-red-900/30 dark:text-red-400">
+                        ✗ Failed
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center rounded-full bg-green-100 px-2.5 py-0.5 text-xs font-medium text-green-800 dark:bg-green-900/30 dark:text-green-400">
+                        ✓ Success
+                      </span>
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
