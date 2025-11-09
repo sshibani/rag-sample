@@ -102,9 +102,9 @@ class QueryResponse(BaseModel):
 
 
 class WikipediaIngestRequest(BaseModel):
-    """Request to ingest Wikipedia article."""
+    """Request to ingest Wikipedia articles."""
 
-    title: str = Field(..., description="Wikipedia article title")
+    titles: List[str] = Field(..., description="List of Wikipedia article titles")
     language: Optional[str] = Field(default="en", description="Wikipedia language code")
     embedding_provider: Optional[str] = Field(default=None, alias="embeddingProvider")
     chunk_size: Optional[int] = Field(default=None, alias="chunkSize")

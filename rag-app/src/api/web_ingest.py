@@ -30,14 +30,19 @@ router = APIRouter(prefix="/ingest", tags=["web-ingest"])
 @router.post("/wikipedia", response_model=WebIngestResponse)
 async def ingest_wikipedia(request: WikipediaIngestRequest) -> WebIngestResponse:
     """
-    Ingest Wikipedia article.
+    Ingest Wikipedia articles.
 
     Fetches article content from Wikipedia API and ingests into vector database.
+    Supports multiple titles in a single request.
     """
-    LOGGER.info("Ingesting Wikipedia article: %s (language=%s)", request.title, request.language)
+    LOGGER.info("Ingesting %d Wikipedia article(s) (language=%s)", len(request.titles), request.language)
 
     started = perf_counter()
     results: List[WebIngestResult] = []
+    all_documents = []
+    total_chunks = 0
+    vector_dim = 0
+    collection = ""
 
     try:
         # Initialize connector
@@ -46,48 +51,65 @@ async def ingest_wikipedia(request: WikipediaIngestRequest) -> WebIngestResponse
             use_cache=request.use_cache,
         )
 
-        # Fetch article
-        try:
-            document = connector.fetch(request.title)
-        except ConnectorError as exc:
-            LOGGER.error("Failed to fetch Wikipedia article: %s", exc)
-            raise HTTPException(
-                status_code=status.HTTP_404_NOT_FOUND,
-                detail=f"Failed to fetch Wikipedia article: {str(exc)}",
-            ) from exc
+        # Fetch all articles
+        for title in request.titles:
+            try:
+                LOGGER.info("Fetching Wikipedia article: %s", title)
+                document = connector.fetch(title)
+                all_documents.append(document)
+            except ConnectorError as exc:
+                LOGGER.warning("Failed to fetch Wikipedia article '%s': %s", title, exc)
+                results.append(
+                    WebIngestResult(
+                        source=title,
+                        sourceType="wikipedia",
+                        chunksAdded=0,
+                        error=str(exc),
+                    )
+                )
 
-        # Ingest document
-        summary = run_ingest_pipeline(
-            paths=None,
-            documents=[document],
-            embedding_provider=request.embedding_provider,
-            chunk_size=request.chunk_size,
-            chunk_overlap=request.chunk_overlap,
-        )
-
-        results.append(
-            WebIngestResult(
-                source=request.title,
-                sourceType="wikipedia",
-                chunksAdded=summary.added,
-                error=None,
+        # Ingest all successfully fetched documents
+        if all_documents:
+            summary = run_ingest_pipeline(
+                paths=None,
+                documents=all_documents,
+                embedding_provider=request.embedding_provider,
+                chunk_size=request.chunk_size,
+                chunk_overlap=request.chunk_overlap,
             )
-        )
+
+            total_chunks = summary.added
+            vector_dim = summary.vector_dim
+            collection = summary.collection
+
+            # Add success results (distribute chunks across documents)
+            chunks_per_doc = summary.per_doc_counts
+            for doc in all_documents:
+                doc_id = doc.id
+                chunks = chunks_per_doc.get(doc_id, 0)
+                results.append(
+                    WebIngestResult(
+                        source=doc.metadata.get("file_name", "unknown"),
+                        sourceType="wikipedia",
+                        chunksAdded=chunks,
+                        error=None,
+                    )
+                )
 
         duration_ms = int((perf_counter() - started) * 1000)
 
         return WebIngestResponse(
             results=results,
-            totalChunks=summary.added,
-            vectorDim=summary.vector_dim,
-            collection=summary.collection,
+            totalChunks=total_chunks,
+            vectorDim=vector_dim,
+            collection=collection,
             durationMs=duration_ms,
         )
 
     except HTTPException:
         raise
     except Exception as exc:
-        LOGGER.exception("Failed to ingest Wikipedia article")
+        LOGGER.exception("Failed to ingest Wikipedia articles")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Internal error: {str(exc)}",
