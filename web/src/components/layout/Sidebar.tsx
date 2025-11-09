@@ -2,7 +2,7 @@
 
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
-import { Settings, MessageSquare, Database, X } from 'lucide-react';
+import { Settings, MessageSquare, Database, Globe, X } from 'lucide-react';
 import clsx from 'clsx';
 
 interface SidebarProps {
@@ -11,9 +11,10 @@ interface SidebarProps {
 }
 
 const navItems = [
-  { href: '/settings', label: 'Settings', icon: Settings },
   { href: '/chat', label: 'Chat', icon: MessageSquare },
   { href: '/data', label: 'Data', icon: Database },
+  { href: '/web-crawler', label: 'Web', icon: Globe },
+  { href: '/settings', label: 'Settings', icon: Settings },
 ];
 
 export default function Sidebar({ isMobileOpen = false, onClose }: SidebarProps) {
