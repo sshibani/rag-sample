@@ -82,16 +82,29 @@ def test_load_document_from_path_file_not_found():
 
 
 def test_generate_chunk_id():
-    """Test chunk ID generation."""
-    chunk_id = generate_chunk_id("doc:abc123", 0)
-    assert chunk_id == "doc:abc123:0"
+    """Test chunk ID generation - should produce deterministic UUIDs."""
+    import uuid
 
-    chunk_id = generate_chunk_id("doc:abc123", 5)
-    assert chunk_id == "doc:abc123:5"
+    # Generate chunk IDs
+    chunk_id_0 = generate_chunk_id("doc:abc123", 0)
+    chunk_id_5 = generate_chunk_id("doc:abc123", 5)
+
+    # Should be valid UUIDs
+    assert uuid.UUID(chunk_id_0)
+    assert uuid.UUID(chunk_id_5)
+
+    # Should be deterministic (same input = same output)
+    assert chunk_id_0 == generate_chunk_id("doc:abc123", 0)
+    assert chunk_id_5 == generate_chunk_id("doc:abc123", 5)
+
+    # Different inputs should produce different UUIDs
+    assert chunk_id_0 != chunk_id_5
 
 
 def test_chunk_document():
     """Test chunking a document."""
+    import uuid
+
     doc = Document(
         id="doc:test123",
         content="This is a test document. " * 20,  # ~500 chars
@@ -102,7 +115,11 @@ def test_chunk_document():
 
     assert len(chunks) > 1
     for i, chunk in enumerate(chunks):
-        assert chunk.id == f"doc:test123:{i}"
+        # Chunk ID should be a valid UUID
+        assert uuid.UUID(chunk.id)
+        # Chunk ID should be deterministic
+        expected_id = generate_chunk_id("doc:test123", i)
+        assert chunk.id == expected_id
         assert chunk.metadata["doc_id"] == "doc:test123"
         assert chunk.metadata["chunk_id"] == str(i)
         assert "chunk_hash" in chunk.metadata

@@ -19,7 +19,7 @@ LOGGER = get_logger("chunkers")
 class Chunk:
     """Text chunk with metadata and stable ID."""
 
-    id: str  # Qdrant point_id (format: "doc:<hash>:<chunk_idx>")
+    id: str  # Qdrant point_id (deterministic UUID v5)
     text: str
     metadata: Dict[str, str | int | float] = field(default_factory=dict)
 
@@ -28,17 +28,19 @@ def generate_chunk_id(doc_id: str, chunk_idx: int) -> str:
     """
     Generate stable chunk ID from doc_id and chunk index.
 
-    Format: {doc_id}:{chunk_idx}
-    Example: "doc:a7f3e9:0"
+    Returns a deterministic UUID v5 that is valid for Qdrant.
+    Same doc_id and chunk_idx always produce the same UUID.
 
     Args:
         doc_id: Document ID (e.g., "doc:a7f3e9...")
         chunk_idx: Sequential chunk index (0, 1, 2, ...)
 
     Returns:
-        Chunk ID suitable for Qdrant point_id
+        UUID string suitable for Qdrant point_id
     """
-    return f"{doc_id}:{chunk_idx}"
+    from utils.ids import deterministic_id
+
+    return deterministic_id([doc_id, str(chunk_idx)])
 
 
 def recursive_character_split(
