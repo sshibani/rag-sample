@@ -222,8 +222,21 @@ def _run_rerank(
     if not chunks:
         return chunks, {}, metrics
 
+    # Check query length
     if _count_query_tokens(question) < settings.rerank_min_query_tokens:
         metrics["skipped_reason"] = "short_query"
+        return chunks[: min(fallback_target, len(chunks))], {}, metrics
+
+    # Check score dispersion - skip rerank if scores are too similar
+    score_stddev = _calculate_score_stddev(chunks)
+    if score_stddev < settings.rerank_score_stddev_threshold:
+        metrics["skipped_reason"] = "low_score_dispersion"
+        metrics["score_stddev"] = round(score_stddev, 4)
+        LOGGER.info(
+            "Skipping rerank: score stddev %.4f < threshold %.4f",
+            score_stddev,
+            settings.rerank_score_stddev_threshold,
+        )
         return chunks[: min(fallback_target, len(chunks))], {}, metrics
 
     try:
@@ -314,6 +327,25 @@ def _apply_diversity(
 
 def _count_query_tokens(query: str) -> int:
     return len(query.strip().split())
+
+
+def _calculate_score_stddev(chunks: List[RetrievedChunk]) -> float:
+    """
+    Calculate standard deviation of chunk scores.
+
+    Args:
+        chunks: List of retrieved chunks with scores
+
+    Returns:
+        Standard deviation of scores (0.0 if < 2 chunks)
+    """
+    if len(chunks) < 2:
+        return 0.0
+
+    scores = [chunk["score"] for chunk in chunks]
+    mean = sum(scores) / len(scores)
+    variance = sum((score - mean) ** 2 for score in scores) / len(scores)
+    return variance ** 0.5
 
 
 def _build_citations(chunks: Sequence[dict[str, object]]) -> List[dict[str, str]]:

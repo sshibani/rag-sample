@@ -100,6 +100,7 @@ class Settings(BaseModel):
     rerank_min_query_tokens: int = Field(default=2, alias="RERANK_MIN_QUERY_TOKENS", ge=0)
     rerank_max_chars_per_chunk: int = Field(default=2000, alias="RERANK_MAX_CHARS_PER_CHUNK", ge=100)
     rerank_diversity_per_doc: int = Field(default=3, alias="RERANK_DIVERSITY_PER_DOC", ge=0)
+    rerank_score_stddev_threshold: float = Field(default=0.05, alias="RERANK_SCORE_STDDEV_THRESHOLD", ge=0.0)
     cohere_api_key: Optional[str] = Field(default=None, alias="COHERE_API_KEY")
     jina_api_key: Optional[str] = Field(default=None, alias="JINA_API_KEY")
     voyage_api_key: Optional[str] = Field(default=None, alias="VOYAGE_API_KEY")
