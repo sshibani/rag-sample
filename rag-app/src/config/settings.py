@@ -73,12 +73,6 @@ class Settings(BaseModel):
     chunk_overlap: int = Field(default=120, alias="CHUNK_OVERLAP")
     default_top_k: int = Field(default=5, alias="DEFAULT_TOP_K")
 
-    # Structure-aware chunking settings
-    chunker_type: Literal["simple", "structure"] = Field(default="simple", alias="CHUNKER_TYPE")
-    structure_chunk_min_tokens: int = Field(default=600, alias="STRUCTURE_CHUNK_MIN_TOKENS", ge=100)
-    structure_chunk_max_tokens: int = Field(default=1200, alias="STRUCTURE_CHUNK_MAX_TOKENS", ge=200)
-    structure_chunk_overlap_percent: float = Field(default=0.15, alias="STRUCTURE_CHUNK_OVERLAP_PERCENT", ge=0.1, le=0.2)
-
     # Hybrid retrieval settings
     hybrid_enabled: bool = Field(default=False, alias="HYBRID_ENABLED")
     hybrid_sparse_top_k: int = Field(default=50, alias="HYBRID_SPARSE_TOP_K", ge=1)

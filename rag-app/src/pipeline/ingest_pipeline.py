@@ -7,10 +7,9 @@ from time import perf_counter
 from typing import Dict, List, Sequence
 
 from config.settings import get_settings
-from data.chunkers import Chunk, chunk_documents
+from data.chunkers import chunk_documents
 from data.loaders import Document, load_documents
 from data.preprocess import clean_documents
-from data.structure_chunkers import chunk_document_structured, detect_doc_type
 from embeddings.base import Embeddings
 from embeddings.openai_embedder import OpenAIEmbedder
 from pipeline.delta import DeltaSummary, compute_delta, should_skip_file
@@ -38,37 +37,19 @@ def _chunk_documents_with_strategy(
     *,
     chunk_size: int | None = None,
     chunk_overlap: int | None = None,
-) -> List[Chunk]:
+) -> list:
     """
-    Chunk documents using either simple or structure-aware chunking.
+    Chunk documents using recursive character chunking.
 
     Args:
         docs: Documents to chunk
-        chunk_size: Chunk size override (for simple chunker)
-        chunk_overlap: Chunk overlap override (for simple chunker)
+        chunk_size: Chunk size override
+        chunk_overlap: Chunk overlap override
 
     Returns:
         List of chunks
     """
-    settings = get_settings()
-
-    if settings.chunker_type == "structure":
-        # Use structure-aware chunking
-        all_chunks: List[Chunk] = []
-        for doc in docs:
-            doc_type = detect_doc_type(doc)
-            chunks = chunk_document_structured(
-                doc,
-                doc_type=doc_type,
-                min_tokens=settings.structure_chunk_min_tokens,
-                max_tokens=settings.structure_chunk_max_tokens,
-                overlap_percent=settings.structure_chunk_overlap_percent,
-            )
-            all_chunks.extend(chunks)
-        return all_chunks
-    else:
-        # Use simple recursive character chunking
-        return chunk_documents(docs, chunk_size=chunk_size, chunk_overlap=chunk_overlap)
+    return chunk_documents(docs, chunk_size=chunk_size, chunk_overlap=chunk_overlap)
 
 
 @dataclass
