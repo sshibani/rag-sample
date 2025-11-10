@@ -208,6 +208,14 @@ Key variables:
 - `POST /ingest/paths`: Ingest from file paths (JSON)
   - Body: `IngestRequest` with `paths` array and optional params
 
+- `POST /ingest/wikipedia`: Ingest Wikipedia articles with optional recursive crawling (JSON)
+  - Body: `WikipediaIngestRequest` with `titles` array, `language`, optional `recursiveDepth`, `maxLinksPerPage`, `linkSelectionStrategy`, `totalPageLimit`, `excludePatterns`, `rateLimitDelayMs`
+  - Returns: `WebIngestResponse` with ingestion results, total chunks, duration
+  - Examples:
+    - Single page: `{"titles": ["Machine learning"]}`
+    - Recursive (depth=1): `{"titles": ["Machine learning"], "recursiveDepth": 1, "maxLinksPerPage": 5}`
+    - Recursive (depth=2): `{"titles": ["Python (programming language)"], "recursiveDepth": 2, "totalPageLimit": 20}`
+
 - `POST /query`: Query the RAG system (JSON)
   - Body: `QueryRequest` with `question`, optional `topK`, `filters`, `sessionId`, `embedding_provider`, `llm_provider`
   - Returns: `QueryResponse` with `answer`, `citations`, `snippets`, `usage`
@@ -349,6 +357,81 @@ Embeddings and LLM providers are instantiated via factory functions:
 - Similar pattern in `query_pipeline` for LLM providers
 
 This allows runtime selection of providers based on config without tight coupling.
+
+## Web Connectors
+
+### Wikipedia Connector with Recursive Crawling
+
+The system supports ingesting Wikipedia articles with optional recursive link crawling to build knowledge graphs.
+
+**Architecture:**
+- **WikipediaConnector** (`src/connectors/wikipedia/connector.py`): Fetches articles via Wikipedia API, supports both wikitext and HTML extraction
+- **WikipediaLinkExtractor** (`src/connectors/wikipedia/link_extractor.py`): Extracts internal Wikipedia links from article HTML
+- **RecursiveWikipediaCrawler** (`src/connectors/wikipedia/recursive_crawler.py`): Orchestrates recursive crawling with depth control
+
+**Features:**
+- **Depth Control**: Configure recursion depth (0-3 levels)
+- **Link Selection Strategies**: "first" (article order), "random", or "relevance"
+- **Page Limits**: Set maximum total pages to crawl (prevents runaway crawls)
+- **Exclude Patterns**: Filter out unwanted page types (List of, Category:, Template:, etc.)
+- **Rate Limiting**: Configurable delay between requests (50-1000ms)
+- **Crawl Metadata**: Track crawl session, depth, link path, timestamps
+
+**Parameters:**
+- `recursiveDepth` (default: 0): Max recursion depth (0 = single page, 1-3 = recursive)
+- `maxLinksPerPage` (default: 10): Max links to extract per page (1-20)
+- `linkSelectionStrategy` (default: "first"): Link selection strategy
+- `totalPageLimit` (default: 50): Max total pages to crawl (1-100)
+- `excludePatterns` (default: `["List of", "Category:", "Template:"]`): Page patterns to exclude
+- `rateLimitDelayMs` (default: 100): Delay between requests in milliseconds (50-1000)
+
+**Usage Examples:**
+
+```bash
+# Single page (backward compatible)
+curl -X POST http://localhost:8000/ingest/wikipedia \
+  -H "Content-Type: application/json" \
+  -d '{"titles": ["Machine learning"]}'
+
+# Recursive crawl (depth=1, fetch up to 5 linked pages per page)
+curl -X POST http://localhost:8000/ingest/wikipedia \
+  -H "Content-Type: application/json" \
+  -d '{
+    "titles": ["Machine learning"],
+    "recursiveDepth": 1,
+    "maxLinksPerPage": 5,
+    "totalPageLimit": 20
+  }'
+
+# Recursive crawl (depth=2, random link selection)
+curl -X POST http://localhost:8000/ingest/wikipedia \
+  -H "Content-Type: application/json" \
+  -d '{
+    "titles": ["Python (programming language)"],
+    "recursiveDepth": 2,
+    "maxLinksPerPage": 3,
+    "linkSelectionStrategy": "random",
+    "totalPageLimit": 15,
+    "excludePatterns": ["List of", "Category:", "Index"]
+  }'
+```
+
+**Crawl Metadata:**
+
+Each crawled document includes:
+- `crawl_session_id`: UUID for the crawl session
+- `crawl_depth`: Depth level (0 = root, 1 = first level, etc.)
+- `is_root_page`: Boolean indicating if this is the starting page
+- `source_page_title`: Title of the page that linked to this page
+- `link_path`: Comma-separated path from root to current page
+- `crawl_timestamp`: ISO 8601 timestamp of when the page was crawled
+
+**Implementation Notes:**
+- Link extraction uses BeautifulSoup to parse HTML and extract `/wiki/` links
+- Excludes navigation elements (infoboxes, navboxes, TOC, sidebars)
+- Circular reference detection via visited set
+- Rate limiter respects Wikipedia's API guidelines
+- HTML fetching is optional and only enabled for recursive crawls
 
 ## Adding New Features
 
