@@ -13,6 +13,8 @@ export default function WikipediaTab({ onToast }: WikipediaTabProps) {
   const [titles, setTitles] = useState('');
   const [language, setLanguage] = useState('en');
   const [includeSections, setIncludeSections] = useState(false);
+  const [recursiveDepth, setRecursiveDepth] = useState(0);
+  const [maxLinksPerPage, setMaxLinksPerPage] = useState(10);
   const [loading, setLoading] = useState(false);
   const [results, setResults] = useState<WikipediaIngestResponse | null>(null);
 
@@ -37,6 +39,10 @@ export default function WikipediaTab({ onToast }: WikipediaTabProps) {
         titles: titlesList,
         language,
         includeSections,
+        ...(recursiveDepth > 0 && {
+          recursiveDepth,
+          maxLinksPerPage,
+        }),
       };
 
       const response = await fetch('/api/ingest/wikipedia', {
@@ -54,8 +60,11 @@ export default function WikipediaTab({ onToast }: WikipediaTabProps) {
       setResults(data);
 
       const successCount = data.results.filter(r => !r.error).length;
+      const crawlInfo = recursiveDepth > 0
+        ? ` across ${data.results.length} articles (depth ${recursiveDepth})`
+        : '';
       onToast({
-        message: `Successfully ingested ${successCount} article${successCount !== 1 ? 's' : ''} (${data.totalChunks} chunks)`,
+        message: `Successfully ingested ${successCount} article${successCount !== 1 ? 's' : ''}${crawlInfo} (${data.totalChunks} chunks)`,
         variant: 'success',
       });
     } catch (err) {
@@ -135,6 +144,69 @@ export default function WikipediaTab({ onToast }: WikipediaTabProps) {
               Include section information in metadata
             </label>
           </div>
+
+          {/* Recursive Crawl Checkbox */}
+          <div className="flex items-start">
+            <input
+              id="recursiveCrawl"
+              type="checkbox"
+              checked={recursiveDepth > 0}
+              onChange={(e) => setRecursiveDepth(e.target.checked ? 1 : 0)}
+              disabled={loading}
+              className="h-4 w-4 mt-0.5 rounded border-gray-300 dark:border-slate-700 text-sky-500 focus:ring-sky-500 disabled:opacity-50"
+            />
+            <label htmlFor="recursiveCrawl" className="ml-2 block">
+              <span className="text-sm text-gray-700 dark:text-slate-300">
+                Follow internal links to related articles
+              </span>
+              <p className="text-xs text-gray-500 dark:text-slate-500 mt-1">
+                Automatically discover and ingest linked Wikipedia pages for richer context
+              </p>
+            </label>
+          </div>
+
+          {/* Recursive Crawl Options */}
+          {recursiveDepth > 0 && (
+            <div className="ml-6 space-y-3 pl-4 border-l-2 border-sky-200 dark:border-sky-800">
+              <div>
+                <label htmlFor="recursiveDepth" className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+                  Crawl Depth
+                </label>
+                <input
+                  id="recursiveDepth"
+                  type="number"
+                  min={1}
+                  max={3}
+                  value={recursiveDepth}
+                  onChange={(e) => setRecursiveDepth(Math.max(1, Math.min(3, Number(e.target.value))))}
+                  disabled={loading}
+                  className="w-full max-w-xs rounded border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-950/60 px-3 py-2 text-sm text-gray-900 dark:text-slate-100 focus:border-sky-500 focus:outline-none disabled:opacity-50"
+                />
+                <p className="text-xs text-gray-500 dark:text-slate-500 mt-1">
+                  Depth 1: Starting articles + direct links • Depth 2: + links from those • Depth 3: Maximum
+                </p>
+              </div>
+
+              <div>
+                <label htmlFor="maxLinksPerPage" className="block text-sm font-medium text-gray-700 dark:text-slate-300 mb-1">
+                  Max links per page
+                </label>
+                <input
+                  id="maxLinksPerPage"
+                  type="number"
+                  min={1}
+                  max={20}
+                  value={maxLinksPerPage}
+                  onChange={(e) => setMaxLinksPerPage(Math.max(1, Math.min(20, Number(e.target.value))))}
+                  disabled={loading}
+                  className="w-full max-w-xs rounded border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-950/60 px-3 py-2 text-sm text-gray-900 dark:text-slate-100 focus:border-sky-500 focus:outline-none disabled:opacity-50"
+                />
+                <p className="text-xs text-gray-500 dark:text-slate-500 mt-1">
+                  Number of links to follow from each article (1-20)
+                </p>
+              </div>
+            </div>
+          )}
 
           {/* Submit Button */}
           <div className="flex items-center gap-4 pt-2">

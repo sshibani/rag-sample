@@ -36,6 +36,70 @@ The system allows users to upload documents, embed them into a vector store, and
 - Components: `Uploader`, `Chat`, `ChatMessage`, `Snippet`, `SourceBadge`, `Toast`
 - Browser never communicates directly with FastAPI or Qdrant
 
+### Recursive Wikipedia Crawling (Frontend)
+
+The Wikipedia ingestion UI (`/web-crawler` tab) supports recursive link following to build knowledge graphs.
+
+**UI Controls:**
+- **Recursive Crawl Toggle**: Checkbox to enable/disable link following
+- **Crawl Depth**: Controls recursion depth (1-3)
+  - Depth 1: Starting articles + direct links
+  - Depth 2: + links from those articles
+  - Depth 3: Maximum depth
+- **Max Links Per Page**: Limit links followed per article (1-20)
+
+**Progressive Disclosure:**
+- When recursive crawl is disabled (default), behaves like single-page ingestion
+- When enabled, additional controls appear (depth, max links)
+
+**Results Display:**
+- **Depth Column**: Shows crawl level (0 = root, 1-3 = linked pages)
+- **Root Page Indicator**: ⭐ icon marks starting articles
+- **Color-Coded Badges**: Blue (depth 0) → Purple (depth 1) → Pink (depth 2+)
+- **Parent Article**: Displays source page for linked articles
+- **Depth Distribution Card**: Summarizes crawl structure (e.g., "D0: 1 • D1: 5 • D2: 10")
+
+**API Integration:**
+- Optional `recursiveDepth` parameter (default: 0)
+- Optional `maxLinksPerPage` parameter (default: 10)
+- Backward compatible: depth=0 behaves like single-page ingestion
+
+**Type Definitions:**
+```typescript
+// web/src/lib/types.ts
+interface WikipediaIngestRequest {
+  titles: string[];
+  language?: string;
+  recursiveDepth?: number;        // 0-3
+  maxLinksPerPage?: number;       // 1-20
+  linkSelectionStrategy?: string; // 'first' | 'random' | 'relevance'
+  totalPageLimit?: number;        // max pages per crawl
+}
+
+interface WebIngestResult {
+  source: string;
+  sourceType: string;
+  chunksAdded: number;
+  crawlDepth?: number;            // NEW
+  sourcePageTitle?: string;       // NEW
+  isRootPage?: boolean;           // NEW
+}
+```
+
+**Example Request (Depth 1):**
+```json
+{
+  "titles": ["Machine learning"],
+  "recursiveDepth": 1,
+  "maxLinksPerPage": 10
+}
+```
+
+**Components:**
+- `web/src/components/web-crawler/WikipediaTab.tsx` - Form with recursive crawl controls
+- `web/src/components/web-crawler/ResultsTable.tsx` - Enhanced results display with depth info
+- `web/src/lib/types.ts` - TypeScript type definitions
+
 ## Development Commands
 
 ### Backend (Python)

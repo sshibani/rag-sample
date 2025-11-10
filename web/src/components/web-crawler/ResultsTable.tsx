@@ -25,10 +25,23 @@ export default function ResultsTable({ results, durationMs, totalChunks }: Resul
   const getDisplayName = (result: WebIngestResult): string => {
     return result.source;
   };
+
+  // Check if recursive crawling was used
+  const hasDepthInfo = results.some(r => r.crawlDepth !== undefined);
+
+  // Calculate depth distribution
+  const depthDistribution = hasDepthInfo
+    ? results.reduce((acc, r) => {
+        const depth = r.crawlDepth ?? 0;
+        acc[depth] = (acc[depth] || 0) + 1;
+        return acc;
+      }, {} as Record<number, number>)
+    : {};
+
   return (
     <div className="space-y-4">
       {/* Summary Stats */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className={`grid grid-cols-1 gap-4 ${hasDepthInfo ? 'sm:grid-cols-4' : 'sm:grid-cols-3'}`}>
         <div className="rounded-lg border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/20 p-4">
           <p className="text-sm font-medium text-blue-600 dark:text-blue-400">Sources Processed</p>
           <p className="mt-1 text-2xl font-semibold text-blue-900 dark:text-blue-100">
@@ -47,6 +60,17 @@ export default function ResultsTable({ results, durationMs, totalChunks }: Resul
             {(durationMs / 1000).toFixed(1)}s
           </p>
         </div>
+        {hasDepthInfo && (
+          <div className="rounded-lg border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-900/20 p-4">
+            <p className="text-sm font-medium text-indigo-600 dark:text-indigo-400">Depth Distribution</p>
+            <p className="mt-1 text-sm font-semibold text-indigo-900 dark:text-indigo-100">
+              {Object.entries(depthDistribution)
+                .sort(([a], [b]) => Number(a) - Number(b))
+                .map(([depth, count]) => `D${depth}: ${count}`)
+                .join(' • ')}
+            </p>
+          </div>
+        )}
       </div>
 
       {/* Results Table */}
@@ -60,6 +84,11 @@ export default function ResultsTable({ results, durationMs, totalChunks }: Resul
               <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-slate-400">
                 URL
               </th>
+              {hasDepthInfo && (
+                <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-slate-400">
+                  Depth
+                </th>
+              )}
               <th className="px-6 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-slate-400">
                 Chunks
               </th>
@@ -80,7 +109,17 @@ export default function ResultsTable({ results, durationMs, totalChunks }: Resul
                   className={hasError ? "bg-red-50 dark:bg-red-900/10" : "hover:bg-gray-50 dark:hover:bg-slate-800/50"}
                 >
                   <td className="px-6 py-4 text-sm font-medium text-gray-900 dark:text-slate-100">
-                    {displayName}
+                    <div>
+                      <div className="flex items-center gap-1">
+                        {result.isRootPage && <span className="text-yellow-500">⭐</span>}
+                        {displayName}
+                      </div>
+                      {result.sourcePageTitle && (
+                        <div className="text-xs text-gray-500 dark:text-slate-500 mt-1">
+                          from: {result.sourcePageTitle}
+                        </div>
+                      )}
+                    </div>
                   </td>
                   <td className="px-6 py-4 text-sm">
                     {hasError ? (
@@ -99,6 +138,23 @@ export default function ResultsTable({ results, durationMs, totalChunks }: Resul
                       </a>
                     )}
                   </td>
+                  {hasDepthInfo && (
+                    <td className="px-6 py-4 text-sm">
+                      {result.crawlDepth !== undefined ? (
+                        <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${
+                          result.crawlDepth === 0
+                            ? 'bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400'
+                            : result.crawlDepth === 1
+                            ? 'bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400'
+                            : 'bg-pink-100 text-pink-800 dark:bg-pink-900/30 dark:text-pink-400'
+                        }`}>
+                          {result.crawlDepth}
+                        </span>
+                      ) : (
+                        <span className="text-gray-400 dark:text-slate-500">—</span>
+                      )}
+                    </td>
+                  )}
                   <td className="px-6 py-4 text-sm text-gray-900 dark:text-slate-100">
                     {result.chunksAdded}
                   </td>

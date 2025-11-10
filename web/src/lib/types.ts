@@ -126,6 +126,13 @@ export interface WikipediaIngestRequest {
   includeSections?: boolean;
   embeddingProvider?: string;
   chunkSize?: number;
+  // Recursive crawl fields
+  recursiveDepth?: number;
+  maxLinksPerPage?: number;
+  linkSelectionStrategy?: 'first' | 'random' | 'relevance';
+  totalPageLimit?: number;
+  excludePatterns?: string[];
+  rateLimitDelayMs?: number;
 }
 
 // Web Ingestion Result (individual source result)
@@ -134,6 +141,10 @@ export interface WebIngestResult {
   sourceType: string;
   chunksAdded: number;
   error?: string | null;
+  // Recursive crawl metadata (optional)
+  crawlDepth?: number;
+  sourcePageTitle?: string;
+  isRootPage?: boolean;
 }
 
 // Web Ingestion Response (common for all web ingestion endpoints)
