@@ -57,12 +57,14 @@ class QdrantVectorStore:
                 "grpc_port": self.settings.qdrant_grpc_port,
                 "prefer_grpc": True,
                 "https": self.settings.qdrant_tls,
+                "timeout": self.settings.qdrant_timeout,
             }
         else:
             kwargs = {
                 "url": self.settings.qdrant_rest_url,
                 "prefer_grpc": False,
                 "https": self.settings.qdrant_tls,
+                "timeout": self.settings.qdrant_timeout,
             }
 
         if self.settings.qdrant_api_key:
@@ -441,11 +443,10 @@ class QdrantVectorStore:
         try:
             # Check if index already exists
             collection_info = self.client.get_collection(self.collection_name)
-            if collection_info.config.params.payload_schema:
-                existing_indexes = collection_info.config.params.payload_schema
-                if field_name in existing_indexes:
-                    LOGGER.debug("Payload index for '%s' already exists", field_name)
-                    return
+            # payload_schema is a direct attribute of CollectionInfo
+            if collection_info.payload_schema and field_name in collection_info.payload_schema:
+                LOGGER.debug("Payload index for '%s' already exists", field_name)
+                return
 
             # Create keyword index for string fields
             self.client.create_payload_index(
