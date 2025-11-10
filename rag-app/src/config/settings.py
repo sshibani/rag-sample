@@ -73,6 +73,20 @@ class Settings(BaseModel):
     chunk_overlap: int = Field(default=120, alias="CHUNK_OVERLAP")
     default_top_k: int = Field(default=5, alias="DEFAULT_TOP_K")
 
+    # Hybrid retrieval settings
+    hybrid_enabled: bool = Field(default=False, alias="HYBRID_ENABLED")
+    hybrid_sparse_top_k: int = Field(default=50, alias="HYBRID_SPARSE_TOP_K", ge=1)
+    hybrid_dense_weight: float = Field(default=0.5, alias="HYBRID_DENSE_WEIGHT", ge=0.0, le=1.0)
+    hybrid_sparse_weight: float = Field(default=0.5, alias="HYBRID_SPARSE_WEIGHT", ge=0.0, le=1.0)
+    hybrid_rrf_k: int = Field(default=60, alias="HYBRID_RRF_K", ge=1)
+    hybrid_fusion_method: Literal["rrf", "score"] = Field(default="rrf", alias="HYBRID_FUSION_METHOD")
+    bm25_index_path: str = Field(default=".cache/bm25_index.pkl", alias="BM25_INDEX_PATH")
+
+    # Query rewriting settings
+    rewrite_enabled: bool = Field(default=False, alias="REWRITE_ENABLED")
+    rewrite_mode: Literal["heuristic", "llm"] = Field(default="heuristic", alias="REWRITE_MODE")
+    acronym_dict_path: str = Field(default=".cache/acronym_dict.json", alias="ACRONYM_DICT_PATH")
+
     debug: bool = Field(default=False, alias="DEBUG")
     admin_api_enabled: bool = Field(default=True, alias="ADMIN_API_ENABLED")
     rerank_provider: Literal["none", "bge", "cohere", "jina", "voyage", "llm"] = Field(
@@ -85,6 +99,7 @@ class Settings(BaseModel):
     rerank_min_query_tokens: int = Field(default=2, alias="RERANK_MIN_QUERY_TOKENS", ge=0)
     rerank_max_chars_per_chunk: int = Field(default=2000, alias="RERANK_MAX_CHARS_PER_CHUNK", ge=100)
     rerank_diversity_per_doc: int = Field(default=3, alias="RERANK_DIVERSITY_PER_DOC", ge=0)
+    rerank_score_stddev_threshold: float = Field(default=0.05, alias="RERANK_SCORE_STDDEV_THRESHOLD", ge=0.0)
     cohere_api_key: Optional[str] = Field(default=None, alias="COHERE_API_KEY")
     jina_api_key: Optional[str] = Field(default=None, alias="JINA_API_KEY")
     voyage_api_key: Optional[str] = Field(default=None, alias="VOYAGE_API_KEY")

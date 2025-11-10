@@ -60,6 +60,12 @@ class QueryRequest(BaseModel):
     question: str
     top_k: int | None = Field(default=None, alias="topK")
     filters: Optional[Dict[str, Any]] = None
+    recency_days: Optional[int] = Field(
+        default=None,
+        ge=1,
+        alias="recencyDays",
+        description="Filter to documents modified within the last N days",
+    )
     session_id: Optional[str] = Field(default=None, alias="sessionId")
     embedding_provider: str | None = Field(default=None)
     llm_provider: str | None = Field(default=None)

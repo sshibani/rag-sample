@@ -91,7 +91,10 @@ def test_query_pipeline_reranks_chunks(monkeypatch: pytest.MonkeyPatch) -> None:
         rerank_min_query_tokens = 0
         rerank_max_chars_per_chunk = 2000
         rerank_diversity_per_doc = 1
+        rerank_score_stddev_threshold = 0.05
         debug = True
+        hybrid_enabled = False
+        rewrite_enabled = False
 
         @property
         def rerank_enabled(self) -> bool:
@@ -138,7 +141,10 @@ def test_query_pipeline_rerank_timeout_falls_back(monkeypatch: pytest.MonkeyPatc
         rerank_min_query_tokens = 0
         rerank_max_chars_per_chunk = 2000
         rerank_diversity_per_doc = 2
+        rerank_score_stddev_threshold = 0.0  # Ensure reranking is attempted
         debug = True
+        hybrid_enabled = False
+        rewrite_enabled = False
 
         @property
         def rerank_enabled(self) -> bool:

@@ -4,10 +4,10 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from time import perf_counter
-from typing import Dict, Iterable, List, Sequence
+from typing import Dict, List, Sequence
 
 from config.settings import get_settings
-from data.chunkers import Chunk, chunk_documents
+from data.chunkers import chunk_documents
 from data.loaders import Document, load_documents
 from data.preprocess import clean_documents
 from embeddings.base import Embeddings
@@ -30,6 +30,26 @@ def _instantiate_embeddings(provider: str) -> Embeddings:
 
         return HuggingFaceEmbedder()
     raise ValueError(f"Unsupported embedding provider: {provider}")
+
+
+def _chunk_documents_with_strategy(
+    docs: Sequence[Document],
+    *,
+    chunk_size: int | None = None,
+    chunk_overlap: int | None = None,
+) -> list:
+    """
+    Chunk documents using recursive character chunking.
+
+    Args:
+        docs: Documents to chunk
+        chunk_size: Chunk size override
+        chunk_overlap: Chunk overlap override
+
+    Returns:
+        List of chunks
+    """
+    return chunk_documents(docs, chunk_size=chunk_size, chunk_overlap=chunk_overlap)
 
 
 @dataclass
@@ -76,7 +96,7 @@ def run_ingest_pipeline(
 
     try:
         with time_block("chunking documents", logger_name="ingest"):
-            chunks = chunk_documents(
+            chunks = _chunk_documents_with_strategy(
                 cleaned_docs,
                 chunk_size=chunk_size,
                 chunk_overlap=chunk_overlap,
@@ -233,7 +253,7 @@ def run_delta_ingest_pipeline(
                 continue
 
             # Chunk the document
-            chunks = chunk_documents([doc], chunk_size=chunk_size, chunk_overlap=chunk_overlap)
+            chunks = _chunk_documents_with_strategy([doc], chunk_size=chunk_size, chunk_overlap=chunk_overlap)
 
             if not chunks:
                 LOGGER.warning("No chunks produced for %s", file_name)
