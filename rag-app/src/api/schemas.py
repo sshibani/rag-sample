@@ -102,7 +102,7 @@ class QueryResponse(BaseModel):
 
 
 class WikipediaIngestRequest(BaseModel):
-    """Request to ingest Wikipedia articles."""
+    """Request to ingest Wikipedia articles with optional recursive crawling."""
 
     titles: List[str] = Field(..., description="List of Wikipedia article titles")
     language: Optional[str] = Field(default="en", description="Wikipedia language code")
@@ -110,6 +110,18 @@ class WikipediaIngestRequest(BaseModel):
     chunk_size: Optional[int] = Field(default=None, alias="chunkSize")
     chunk_overlap: Optional[int] = Field(default=None, alias="chunkOverlap")
     use_cache: Optional[bool] = Field(default=True, alias="useCache")
+
+    # Recursive crawl parameters
+    recursive_depth: int = Field(default=0, ge=0, le=3, alias="recursiveDepth")
+    max_links_per_page: int = Field(default=10, ge=1, le=20, alias="maxLinksPerPage")
+    link_selection_strategy: str = Field(default="first", alias="linkSelectionStrategy")
+    total_page_limit: int = Field(default=50, ge=1, le=100, alias="totalPageLimit")
+    exclude_patterns: List[str] = Field(
+        default_factory=lambda: ["List of", "Category:", "Template:"],
+        alias="excludePatterns",
+    )
+    rate_limit_delay_ms: int = Field(default=100, ge=50, le=1000, alias="rateLimitDelayMs")
+
     model_config = ConfigDict(populate_by_name=True)
 
 

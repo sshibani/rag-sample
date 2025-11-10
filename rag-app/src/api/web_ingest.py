@@ -30,12 +30,21 @@ router = APIRouter(prefix="/ingest", tags=["web-ingest"])
 @router.post("/wikipedia", response_model=WebIngestResponse)
 async def ingest_wikipedia(request: WikipediaIngestRequest) -> WebIngestResponse:
     """
-    Ingest Wikipedia articles.
+    Ingest Wikipedia articles with optional recursive link crawling.
 
     Fetches article content from Wikipedia API and ingests into vector database.
-    Supports multiple titles in a single request.
+    Supports multiple titles in a single request and recursive link crawling.
+
+    Examples:
+    - Single page (depth=0): {"titles": ["Machine Learning"]}
+    - Recursive (depth=1): {"titles": ["Machine Learning"], "recursiveDepth": 1}
     """
-    LOGGER.info("Ingesting %d Wikipedia article(s) (language=%s)", len(request.titles), request.language)
+    LOGGER.info(
+        "Ingesting %d Wikipedia article(s) (language=%s, depth=%d)",
+        len(request.titles),
+        request.language,
+        request.recursive_depth,
+    )
 
     started = perf_counter()
     results: List[WebIngestResult] = []
@@ -51,12 +60,67 @@ async def ingest_wikipedia(request: WikipediaIngestRequest) -> WebIngestResponse
             use_cache=request.use_cache,
         )
 
-        # Fetch all articles
+        # Fetch all root articles
         for title in request.titles:
             try:
-                LOGGER.info("Fetching Wikipedia article: %s", title)
-                document = connector.fetch(title)
-                all_documents.append(document)
+                if request.recursive_depth == 0:
+                    # Single page ingestion (backward compatible)
+                    LOGGER.info("Fetching Wikipedia article: %s", title)
+                    document = connector.fetch(title, include_html=False)
+                    all_documents.append(document)
+
+                    # Add success result
+                    results.append(
+                        WebIngestResult(
+                            source=title,
+                            sourceType="wikipedia",
+                            chunksAdded=0,  # Will be updated after ingestion
+                            error=None,
+                        )
+                    )
+                else:
+                    # Recursive crawl
+                    from connectors.wikipedia.link_extractor import WikipediaLinkExtractor
+                    from connectors.wikipedia.recursive_crawler import (
+                        RecursiveWikipediaCrawler,
+                    )
+
+                    link_extractor = WikipediaLinkExtractor(
+                        max_links=request.max_links_per_page,
+                        strategy=request.link_selection_strategy,  # type: ignore
+                        exclude_patterns=request.exclude_patterns,
+                    )
+
+                    crawler = RecursiveWikipediaCrawler(
+                        connector=connector,
+                        link_extractor=link_extractor,
+                        max_depth=request.recursive_depth,
+                        total_page_limit=request.total_page_limit,
+                        rate_limit_delay_ms=request.rate_limit_delay_ms,
+                    )
+
+                    # Start crawl
+                    LOGGER.info("Starting recursive crawl for: %s", title)
+                    await crawler.crawl(title)
+
+                    # Get all documents from crawl
+                    crawled_docs = crawler.get_documents()
+                    all_documents.extend(crawled_docs)
+
+                    # Log stats
+                    stats = crawler.get_stats()
+                    LOGGER.info("Crawl complete for %s: %s", title, stats)
+
+                    # Add result for root page
+                    results.append(
+                        WebIngestResult(
+                            source=f"{title} (crawled {stats['pages_ingested']} pages)",
+                            sourceType="wikipedia",
+                            chunksAdded=0,  # Will be updated after ingestion
+                            error=None,
+                        )
+                    )
+
             except ConnectorError as exc:
                 LOGGER.warning("Failed to fetch Wikipedia article '%s': %s", title, exc)
                 results.append(
@@ -82,19 +146,18 @@ async def ingest_wikipedia(request: WikipediaIngestRequest) -> WebIngestResponse
             vector_dim = summary.vector_dim
             collection = summary.collection
 
-            # Add success results (distribute chunks across documents)
-            chunks_per_doc = summary.per_doc_counts
-            for doc in all_documents:
-                doc_id = doc.id
-                chunks = chunks_per_doc.get(doc_id, 0)
-                results.append(
-                    WebIngestResult(
-                        source=doc.metadata.get("file_name", "unknown"),
-                        sourceType="wikipedia",
-                        chunksAdded=chunks,
-                        error=None,
-                    )
-                )
+            # Update chunk counts in existing results
+            if request.recursive_depth == 0:
+                # For non-recursive: update chunksAdded in results
+                chunks_per_doc = summary.per_doc_counts
+                for idx, result in enumerate(results):
+                    if result.error is None and idx < len(all_documents):
+                        doc = all_documents[idx]
+                        result.chunksAdded = chunks_per_doc.get(doc.id, 0)
+            else:
+                # For recursive: update the single result with total chunks
+                if results and results[0].error is None:
+                    results[0].chunksAdded = total_chunks
 
         duration_ms = int((perf_counter() - started) * 1000)
 

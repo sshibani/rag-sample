@@ -149,12 +149,13 @@ class WikipediaConnector:
             self.use_cache,
         )
 
-    def fetch(self, title: str) -> Document:
+    def fetch(self, title: str, include_html: bool = False) -> Document:
         """
         Fetch Wikipedia article by title.
 
         Args:
             title: Article title (e.g., "Python (programming language)")
+            include_html: Whether to include parsed HTML for link extraction
 
         Returns:
             Document with article content and metadata
@@ -207,6 +208,15 @@ class WikipediaConnector:
         if "categories" in article_data:
             categories = [cat["title"].replace("Category:", "") for cat in article_data["categories"]]
             metadata["categories"] = ",".join(categories)
+
+        # Fetch parsed HTML if requested (for link extraction)
+        if include_html:
+            try:
+                html_content = self._fetch_parsed_html(title)
+                if html_content:
+                    metadata["page_html"] = html_content
+            except Exception as e:
+                LOGGER.warning("Failed to fetch HTML for %s: %s", title, e)
 
         # Create document
         doc_name = f"wikipedia:{self.language}:{title}"
@@ -342,6 +352,66 @@ class WikipediaConnector:
         """
         encoded_title = quote(title.replace(" ", "_"))
         return f"https://{self.language}.wikipedia.org/wiki/{encoded_title}"
+
+    def _fetch_parsed_html(self, title: str) -> str:
+        """
+        Fetch parsed HTML from Wikipedia parse API.
+
+        Args:
+            title: Article title
+
+        Returns:
+            Parsed HTML content
+
+        Raises:
+            ConnectorError: On API errors
+            ConnectorTimeoutError: On timeout
+            ConnectorNetworkError: On network errors
+        """
+        params = {
+            "action": "parse",
+            "format": "json",
+            "page": title,
+            "prop": "text",
+            "disableeditsection": 1,
+            "disabletoc": 1,
+        }
+
+        headers = {"User-Agent": self.user_agent}
+
+        try:
+            response = requests.get(
+                self.base_url,
+                params=params,
+                headers=headers,
+                timeout=10,
+            )
+            response.raise_for_status()
+
+        except requests.Timeout as exc:
+            raise ConnectorTimeoutError(f"Timeout fetching HTML for: {title}") from exc
+        except requests.RequestException as exc:
+            raise ConnectorNetworkError(f"Network error fetching HTML: {exc}") from exc
+
+        data = response.json()
+
+        # Check for API errors
+        if "error" in data:
+            error_info = data["error"]
+            raise ConnectorError(
+                f"Wikipedia API error: {error_info.get('info', 'Unknown error')}"
+            )
+
+        # Extract HTML
+        parse_data = data.get("parse", {})
+        html_data = parse_data.get("text", {})
+
+        if isinstance(html_data, dict):
+            html_content = html_data.get("*", "")
+        else:
+            html_content = str(html_data)
+
+        return html_content
 
 
 __all__ = ["WikipediaConnector", "RateLimiter"]
