@@ -13,6 +13,8 @@ from llm.mistral_llm import MistralLLM
 from llm.openai_llm import OpenAILLM
 from pipeline.errors import QueryPipelineError
 from prompting.builders import build_messages
+from query_classification.router import QueryRouter
+from query_classification.types import QueryType
 from retrieval.fusion import reciprocal_rank_fusion, simple_score_fusion
 from retrieval.reranker import (
     RerankError,
@@ -104,9 +106,67 @@ def run_query_pipeline(
     embedding_provider: str | None = None,
     llm_provider: str | None = None,
     session_id: str | None = None,  # noqa: ARG001 - reserved for future use
+    enable_classification: bool = True,
+    override_query_type: str | None = None,
 ) -> Dict[str, object]:
     settings = get_settings()
-    top_k_target = top_k or settings.default_top_k
+
+    # Query classification and routing
+    classification_metadata: Dict[str, Any] = {}
+    routing_top_k = top_k or settings.default_top_k
+    routing_ann_k = routing_top_k
+    routing_diversity = settings.rerank_diversity_per_doc
+
+    if settings.query_classification_enabled and enable_classification:
+        try:
+            router = QueryRouter(
+                confidence_threshold=settings.classifier_confidence_threshold,
+                entity_extraction_enabled=settings.entity_extraction_enabled,
+                entity_expansion_dict_path=settings.entity_expansion_dict_path,
+            )
+
+            # Override query type if provided
+            if override_query_type:
+                try:
+                    query_type = QueryType(override_query_type.lower())
+                    from query_classification.routing import get_routing_strategy
+
+                    classification_result = None
+                    strategy = get_routing_strategy(query_type)
+                    LOGGER.info("Using manual query type override: %s", query_type.value)
+                except ValueError:
+                    LOGGER.warning("Invalid query type override: %s, using classification", override_query_type)
+                    classification_result, strategy = router.classify_and_route(question)
+            else:
+                classification_result, strategy = router.classify_and_route(question)
+
+            # Apply routing strategy
+            if top_k is None:  # Only override if not explicitly provided by user
+                routing_top_k = strategy.top_k
+            routing_ann_k = strategy.ann_k
+            routing_diversity = strategy.diversity_per_doc
+
+            # Store classification metadata
+            if classification_result:
+                classification_metadata = {
+                    "query_type": classification_result.query_type.value,
+                    "classification_confidence": classification_result.confidence,
+                    "entities_detected": classification_result.entities,
+                }
+                if settings.debug:
+                    classification_metadata["routing_strategy"] = strategy.to_dict()
+
+            LOGGER.info(
+                "Query classification: type=%s, top_k=%d, ann_k=%d, diversity=%d",
+                classification_metadata.get("query_type", "unknown"),
+                routing_top_k,
+                routing_ann_k,
+                routing_diversity,
+            )
+        except (ValueError, RuntimeError, ImportError) as exc:
+            LOGGER.warning("Query classification failed, using defaults: %s", exc, exc_info=True)
+
+    top_k_target = routing_top_k
 
     # Build combined filters (user filters + recency)
     combined_filters = _build_filters_with_recency(filters, recency_days)
@@ -114,9 +174,9 @@ def run_query_pipeline(
     vector_store = QdrantVectorStore()
     embeddings = _instantiate_embeddings(embedding_provider or settings.embedding_provider)
 
-    ann_k = top_k_target
+    ann_k = routing_ann_k
     if settings.rerank_enabled:
-        ann_k = max(top_k_target, settings.rerank_ann_k)
+        ann_k = max(routing_ann_k, settings.rerank_ann_k)
 
     retriever = Retriever(
         embeddings=embeddings,
@@ -211,6 +271,7 @@ def run_query_pipeline(
             settings=settings,
             final_target=final_target,
             fallback_target=top_k_target,
+            diversity_per_doc=routing_diversity,
         )
         metrics.update(rerank_info)
     else:
@@ -255,6 +316,7 @@ def run_query_pipeline(
         "answer": answer,
         "citations": citations,
         "snippets": chunks,
+        "classification_metadata": classification_metadata,
     }
 
 
@@ -265,6 +327,7 @@ def _run_rerank(
     settings: Settings,
     final_target: int,
     fallback_target: int,
+    diversity_per_doc: int | None = None,
 ) -> tuple[List[RetrievedChunk], Dict[str, float], Dict[str, Any]]:
     metrics: Dict[str, Any] = {
         "rerank_enabled": False,
@@ -345,7 +408,8 @@ def _run_rerank(
 
     scored_chunks = list(zip(chunks, scores))
     scored_chunks.sort(key=lambda item: item[1], reverse=True)
-    scored_chunks = _apply_diversity(scored_chunks, settings.rerank_diversity_per_doc)
+    diversity_limit = diversity_per_doc if diversity_per_doc is not None else settings.rerank_diversity_per_doc
+    scored_chunks = _apply_diversity(scored_chunks, diversity_limit)
     limit = min(final_target, len(scored_chunks))
     scored_chunks = scored_chunks[:limit]
 

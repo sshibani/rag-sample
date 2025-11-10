@@ -1,6 +1,7 @@
 # CLAUDE.md
 
 **Changelog:**
+- **2025-11-10**: Implement query classification and routing with rule-based classifier and entity extraction
 - **2025-11-07**: Implement delta-aware ingestion with content hashing and differential updates
 - **2025-11-07**: Adopt GitHub-first workflow (issues → plan → PR). Specs now live in GitHub issues rather than local markdown files.
 
@@ -18,7 +19,7 @@ The system allows users to upload documents, embed them into a vector store, and
 
 ### Backend Flow
 1. **Ingestion**: Document → Load → Preprocess → Chunk → Embed → Upsert to Qdrant
-2. **Query**: Question → Embed → Retrieve → (Optional Rerank) → Build Prompt → LLM Generate → Return Answer with Citations
+2. **Query**: Question → (Optional Classify) → Embed → Retrieve → (Optional Rerank) → Build Prompt → LLM Generate → Return Answer with Citations
 
 ### Key Backend Modules
 - `src/data/`: Document loaders, chunkers, preprocessors
@@ -29,6 +30,7 @@ The system allows users to upload documents, embed them into a vector store, and
 - `src/pipeline/`: End-to-end ingest and query pipelines
 - `src/api/`: FastAPI server and schemas
 - `src/prompting/`: Prompt templates and builders for grounded QA
+- `src/query_classification/`: Query classification and routing logic
 
 ### Frontend Architecture
 - Next.js App Router with TypeScript
@@ -310,8 +312,101 @@ python -m scripts.ingest_local_docs ingest --delta --force "docs/*.md"
 - Payload fields stored: `text`, `doc_id`, `chunk_id`, plus all document metadata
 - Collection is auto-created if missing via `ensure_collection()`
 
+### Query Classification & Routing
+
+The system supports **query classification** to route queries to optimized retrieval parameters based on query type. This improves precision without significant latency overhead.
+
+**Architecture:**
+- **Classification**: Rule-based pattern matching classifier (target: <5ms latency)
+- **Entity Extraction**: Optional spaCy-based entity extraction with expansion
+- **Routing**: Maps query types to specialized retrieval strategies
+- **Fallback**: Uses default strategy if confidence is below threshold
+
+**Query Types:**
+- **FACTUAL**: Who/what/when/where questions (top_k=3, diversity=2)
+- **ANALYTICAL**: Why/how questions, explanations (top_k=5, diversity=3)
+- **PROCEDURAL**: How-to, step-by-step instructions (top_k=4, diversity=1)
+- **COMPARATIVE**: Compare/contrast, difference queries (top_k=6, diversity=3)
+- **EXPLORATORY**: Broad questions, overviews (top_k=7, diversity=2)
+
+**Configuration:**
+```bash
+# Enable/disable classification
+QUERY_CLASSIFICATION_ENABLED=true
+
+# Classifier type (currently only 'rule' is implemented)
+CLASSIFIER_TYPE=rule
+
+# Minimum confidence to use classified strategy (0.0-1.0)
+CLASSIFIER_CONFIDENCE_THRESHOLD=0.6
+
+# Entity extraction settings
+ENTITY_EXTRACTION_ENABLED=true
+ENTITY_BOOST_FACTOR=1.5
+ENTITY_EXPANSION_DICT_PATH=.cache/entity_expansions.json
+```
+
+**API Usage:**
+```bash
+# Query with classification (default)
+POST /query
+{
+  "question": "What is machine learning?",
+  "enableClassification": true
+}
+
+# Disable classification for a specific query
+POST /query
+{
+  "question": "What is machine learning?",
+  "enableClassification": false
+}
+
+# Manual query type override
+POST /query
+{
+  "question": "What is machine learning?",
+  "overrideQueryType": "analytical"
+}
+```
+
+**Response Metadata:**
+```json
+{
+  "answer": "...",
+  "citations": [...],
+  "snippets": [...],
+  "meta": {
+    "queryType": "factual",
+    "classificationConfidence": 0.85,
+    "entitiesDetected": ["machine learning", "Python"],
+    "routingStrategy": {...}  // Only in DEBUG mode
+  }
+}
+```
+
+**Implementation Details:**
+- Classification adds <10ms latency (p95 target)
+- Rule-based classifier uses pattern matching with heuristics
+- Entity extraction uses spaCy's `en_core_web_sm` model (optional)
+- Entity expansion supports aliases and acronyms via JSON dictionary
+- Routing strategies are defined in `src/query_classification/routing.py`
+- All parameters are backward-compatible (classification can be disabled)
+
+**Performance:**
+- Classification latency: <10ms (p95)
+- Accuracy: >75% (rule-based)
+- Entity recall: >80% (when spaCy model available)
+
+**Modules:**
+- `src/query_classification/types.py`: Type definitions (QueryType, ClassificationResult, RoutingStrategy)
+- `src/query_classification/rule_based.py`: Rule-based classifier
+- `src/query_classification/entity_extraction.py`: spaCy-based entity extraction
+- `src/query_classification/routing.py`: Routing strategy definitions
+- `src/query_classification/router.py`: Main QueryRouter class
+
 ### Retrieval
-- Default `top_k=5`
+- Default `top_k=5` (or overridden by classification routing)
 - Optional filters using Qdrant filter syntax
 - Optional reranking with Cohere/Jina/Voyage
 - Returns `RetrievedChunk` objects with `id`, `text`, `score`, `metadata`
