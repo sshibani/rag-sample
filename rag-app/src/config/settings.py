@@ -60,6 +60,7 @@ class Settings(BaseModel):
     qdrant_tls: bool = Field(default=False, alias="QDRANT_TLS")
     qdrant_collection: str = Field(default="docs", alias="QDRANT_COLLECTION")
     qdrant_api_key: Optional[str] = Field(default=None, alias="QDRANT_API_KEY")
+    qdrant_timeout: int = Field(default=60, alias="QDRANT_TIMEOUT", ge=5)
 
     embedding_provider: str = Field(default="openai", alias="EMBEDDING_PROVIDER")
     embedding_model: str = Field(default="text-embedding-3-small", alias="EMBEDDING_MODEL")
