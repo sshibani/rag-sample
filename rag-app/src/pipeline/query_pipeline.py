@@ -12,6 +12,7 @@ from llm.mistral_llm import MistralLLM
 from llm.openai_llm import OpenAILLM
 from pipeline.errors import QueryPipelineError
 from prompting.builders import build_messages
+from retrieval.fusion import reciprocal_rank_fusion, simple_score_fusion
 from retrieval.reranker import (
     RerankError,
     RerankTimeout,
@@ -20,6 +21,7 @@ from retrieval.reranker import (
     truncate_passage,
 )
 from retrieval.retriever import RetrievedChunk, Retriever
+from retrieval.sparse import BM25Retriever
 from utils.logging import get_logger
 from vectorstore.errors import VectorStoreConnectionError, VectorStoreError
 from vectorstore.qdrant_store import QdrantVectorStore
@@ -70,11 +72,74 @@ def run_query_pipeline(
         top_k=ann_k,
     )
     ann_start = time.perf_counter()
-    try:
-        chunks = retriever.retrieve(question, filters=filters, limit=ann_k)
-    except (VectorStoreConnectionError, VectorStoreError) as exc:
-        raise QueryPipelineError(f"Failed to retrieve context: {exc}") from exc
-    ann_latency_ms = round((time.perf_counter() - ann_start) * 1000, 2)
+
+    # Perform hybrid retrieval if enabled
+    if settings.hybrid_enabled:
+        try:
+            # Dense retrieval
+            dense_chunks = retriever.retrieve(question, filters=filters, limit=ann_k)
+            dense_latency_ms = round((time.perf_counter() - ann_start) * 1000, 2)
+
+            # Sparse retrieval (BM25)
+            sparse_start = time.perf_counter()
+            bm25_retriever = BM25Retriever(vector_store=vector_store, index_path=settings.bm25_index_path)
+
+            # Try to load existing index, or build if needed
+            try:
+                bm25_retriever.load_index()
+            except FileNotFoundError:
+                LOGGER.warning("BM25 index not found, building from collection...")
+                bm25_retriever.build_index()
+                bm25_retriever.save_index()
+
+            sparse_chunks = bm25_retriever.search(question, top_k=settings.hybrid_sparse_top_k)
+            sparse_latency_ms = round((time.perf_counter() - sparse_start) * 1000, 2)
+
+            # Fuse results
+            fusion_start = time.perf_counter()
+            if settings.hybrid_fusion_method == "rrf":
+                chunks = reciprocal_rank_fusion(
+                    dense_chunks,
+                    sparse_chunks,
+                    k=settings.hybrid_rrf_k,
+                    dense_weight=settings.hybrid_dense_weight,
+                    sparse_weight=settings.hybrid_sparse_weight,
+                )
+            else:  # score fusion
+                chunks = simple_score_fusion(
+                    dense_chunks,
+                    sparse_chunks,
+                    dense_weight=settings.hybrid_dense_weight,
+                    sparse_weight=settings.hybrid_sparse_weight,
+                )
+            fusion_latency_ms = round((time.perf_counter() - fusion_start) * 1000, 2)
+            ann_latency_ms = dense_latency_ms + sparse_latency_ms + fusion_latency_ms
+
+            LOGGER.info(
+                "Hybrid retrieval: %d dense + %d sparse → %d fused (dense=%dms, sparse=%dms, fusion=%dms)",
+                len(dense_chunks),
+                len(sparse_chunks),
+                len(chunks),
+                dense_latency_ms,
+                sparse_latency_ms,
+                fusion_latency_ms,
+            )
+        except Exception as exc:
+            LOGGER.warning("Hybrid retrieval failed, falling back to dense-only: %s", exc)
+            # Fall back to dense-only retrieval
+            try:
+                chunks = retriever.retrieve(question, filters=filters, limit=ann_k)
+                ann_latency_ms = round((time.perf_counter() - ann_start) * 1000, 2)
+            except (VectorStoreConnectionError, VectorStoreError) as exc:
+                raise QueryPipelineError(f"Failed to retrieve context: {exc}") from exc
+    else:
+        # Dense-only retrieval
+        try:
+            chunks = retriever.retrieve(question, filters=filters, limit=ann_k)
+        except (VectorStoreConnectionError, VectorStoreError) as exc:
+            raise QueryPipelineError(f"Failed to retrieve context: {exc}") from exc
+        ann_latency_ms = round((time.perf_counter() - ann_start) * 1000, 2)
+
     LOGGER.info("Retrieved %d chunks (limit=%d)", len(chunks), ann_k)
 
     metrics: Dict[str, Any] = {

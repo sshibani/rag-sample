@@ -34,6 +34,7 @@ dependencies = [
     "trafilatura>=1.12.0",
     "mwparserfromhell>=0.6.0",
     "google-api-python-client>=2.100.0",
+    "rank-bm25>=0.2.2",
 ]
 
 [project.optional-dependencies]

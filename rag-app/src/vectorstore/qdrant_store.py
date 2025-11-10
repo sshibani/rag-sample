@@ -140,6 +140,55 @@ class QdrantVectorStore:
         except Exception as exc:  # pragma: no cover - re-raised
             self._raise_vector_error("search collection", exc)
 
+    def scroll_all_points(
+        self,
+        *,
+        collection_name: Optional[str] = None,
+        filters: Optional[Dict[str, Any]] = None,
+        with_vectors: bool = False,
+        batch_size: int = 1000,
+    ) -> List[rest.Record]:
+        """
+        Scroll through all points in a collection.
+
+        Args:
+            collection_name: Collection to scroll (defaults to self.collection_name)
+            filters: Optional Qdrant filter dict
+            with_vectors: Include vector data in response
+            batch_size: Number of points to fetch per scroll request
+
+        Returns:
+            List of all Record objects
+        """
+        target_collection = collection_name or self.collection_name
+        all_records: List[rest.Record] = []
+
+        try:
+            filter_obj = rest.Filter(**filters) if filters else None
+            offset = None
+
+            while True:
+                records, next_offset = self.client.scroll(
+                    collection_name=target_collection,
+                    scroll_filter=filter_obj,
+                    limit=batch_size,
+                    offset=offset,
+                    with_payload=True,
+                    with_vectors=with_vectors,
+                )
+
+                all_records.extend(records)
+
+                if next_offset is None or not records:
+                    break
+
+                offset = next_offset
+
+            LOGGER.debug("Scrolled %d points from collection '%s'", len(all_records), target_collection)
+            return all_records
+        except Exception as exc:  # pragma: no cover - re-raised
+            self._raise_vector_error(f"scroll all points from '{target_collection}'", exc)
+
     def get_points_by_doc(
         self,
         doc_id: str,
