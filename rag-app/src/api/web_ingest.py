@@ -73,8 +73,8 @@ async def ingest_wikipedia(request: WikipediaIngestRequest) -> WebIngestResponse
                     results.append(
                         WebIngestResult(
                             source=title,
-                            sourceType="wikipedia",
-                            chunksAdded=0,  # Will be updated after ingestion
+                            source_type="wikipedia",
+                            chunks_added=0,  # Will be updated after ingestion
                             error=None,
                         )
                     )
@@ -115,8 +115,8 @@ async def ingest_wikipedia(request: WikipediaIngestRequest) -> WebIngestResponse
                     results.append(
                         WebIngestResult(
                             source=f"{title} (crawled {stats['pages_ingested']} pages)",
-                            sourceType="wikipedia",
-                            chunksAdded=0,  # Will be updated after ingestion
+                            source_type="wikipedia",
+                            chunks_added=0,  # Will be updated after ingestion
                             error=None,
                         )
                     )
@@ -126,8 +126,8 @@ async def ingest_wikipedia(request: WikipediaIngestRequest) -> WebIngestResponse
                 results.append(
                     WebIngestResult(
                         source=title,
-                        sourceType="wikipedia",
-                        chunksAdded=0,
+                        source_type="wikipedia",
+                        chunks_added=0,
                         error=str(exc),
                     )
                 )
@@ -148,16 +148,16 @@ async def ingest_wikipedia(request: WikipediaIngestRequest) -> WebIngestResponse
 
             # Update chunk counts in existing results
             if request.recursive_depth == 0:
-                # For non-recursive: update chunksAdded in results
+                # For non-recursive: update chunks_added in results
                 chunks_per_doc = summary.per_doc_counts
                 for idx, result in enumerate(results):
                     if result.error is None and idx < len(all_documents):
                         doc = all_documents[idx]
-                        result.chunksAdded = chunks_per_doc.get(doc.id, 0)
+                        result.chunks_added = chunks_per_doc.get(doc.id, 0)
             else:
                 # For recursive: update the single result with total chunks
                 if results and results[0].error is None:
-                    results[0].chunksAdded = total_chunks
+                    results[0].chunks_added = total_chunks
 
         duration_ms = int((perf_counter() - started) * 1000)
 
@@ -242,8 +242,8 @@ async def ingest_google_search(request: GoogleSearchIngestRequest) -> WebIngestR
             results.append(
                 WebIngestResult(
                     source=url,
-                    sourceType="google_search",
-                    chunksAdded=chunks,
+                    source_type="google_search",
+                    chunks_added=chunks,
                     error=None,
                 )
             )
@@ -294,8 +294,8 @@ async def ingest_urls(request: URLIngestRequest) -> WebIngestResponse:
             results.append(
                 WebIngestResult(
                     source=url,
-                    sourceType="web",
-                    chunksAdded=0,  # Will be updated after ingestion
+                    source_type="web",
+                    chunks_added=0,  # Will be updated after ingestion
                     error=None,
                 )
             )
@@ -305,8 +305,8 @@ async def ingest_urls(request: URLIngestRequest) -> WebIngestResponse:
             results.append(
                 WebIngestResult(
                     source=url,
-                    sourceType="web",
-                    chunksAdded=0,
+                    source_type="web",
+                    chunks_added=0,
                     error=str(exc),
                 )
             )
@@ -335,7 +335,7 @@ async def ingest_urls(request: URLIngestRequest) -> WebIngestResponse:
         # Update chunk counts in results
         for result, doc in zip(results, documents):
             if result.error is None:
-                result.chunksAdded = summary.per_doc_counts.get(doc.id, 0)
+                result.chunks_added = summary.per_doc_counts.get(doc.id, 0)
 
         duration_ms = int((perf_counter() - started) * 1000)
 
