@@ -88,6 +88,11 @@ class Settings(BaseModel):
     hybrid_fusion_method: Literal["rrf", "score"] = Field(default="rrf", alias="HYBRID_FUSION_METHOD")
     bm25_index_path: str = Field(default=".cache/bm25_index.pkl", alias="BM25_INDEX_PATH")
 
+    # Query rewriting settings
+    rewrite_enabled: bool = Field(default=False, alias="REWRITE_ENABLED")
+    rewrite_mode: Literal["heuristic", "llm"] = Field(default="heuristic", alias="REWRITE_MODE")
+    acronym_dict_path: str = Field(default=".cache/acronym_dict.json", alias="ACRONYM_DICT_PATH")
+
     debug: bool = Field(default=False, alias="DEBUG")
     admin_api_enabled: bool = Field(default=True, alias="ADMIN_API_ENABLED")
     rerank_provider: Literal["none", "bge", "cohere", "jina", "voyage", "llm"] = Field(

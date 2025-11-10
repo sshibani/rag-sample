@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import time
 from collections import defaultdict
+from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Sequence
 
 from config.settings import Settings, get_settings
@@ -47,17 +48,68 @@ def _instantiate_llm(provider: str) -> LLM:
     raise ValueError(f"Unsupported LLM provider: {provider}")
 
 
+def _build_filters_with_recency(
+    base_filters: Dict[str, Any] | None,
+    recency_days: int | None,
+) -> Dict[str, Any] | None:
+    """
+    Build Qdrant filters with optional recency constraint.
+
+    Args:
+        base_filters: User-provided base filters
+        recency_days: If provided, adds filter for documents modified within last N days
+
+    Returns:
+        Combined filter dict for Qdrant, or None if no filters
+    """
+    if not recency_days and not base_filters:
+        return None
+
+    # Start with base filters or empty dict
+    combined = dict(base_filters) if base_filters else {}
+
+    # Add recency filter if provided
+    if recency_days:
+        cutoff_timestamp = datetime.now(timezone.utc) - timedelta(days=recency_days)
+        cutoff_iso = cutoff_timestamp.isoformat()
+
+        # If base_filters already has a 'must' clause, extend it
+        if "must" in combined:
+            if not isinstance(combined["must"], list):
+                combined["must"] = [combined["must"]]
+            combined["must"].append(
+                {
+                    "key": "modified_at",
+                    "range": {"gte": cutoff_iso},
+                }
+            )
+        else:
+            # Otherwise, create a 'must' clause
+            combined["must"] = [
+                {
+                    "key": "modified_at",
+                    "range": {"gte": cutoff_iso},
+                }
+            ]
+
+    return combined
+
+
 def run_query_pipeline(
     question: str,
     *,
     top_k: int | None = None,
     filters: Dict[str, Any] | None = None,
+    recency_days: int | None = None,
     embedding_provider: str | None = None,
     llm_provider: str | None = None,
     session_id: str | None = None,  # noqa: ARG001 - reserved for future use
 ) -> Dict[str, object]:
     settings = get_settings()
     top_k_target = top_k or settings.default_top_k
+
+    # Build combined filters (user filters + recency)
+    combined_filters = _build_filters_with_recency(filters, recency_days)
 
     vector_store = QdrantVectorStore()
     embeddings = _instantiate_embeddings(embedding_provider or settings.embedding_provider)
@@ -77,7 +129,7 @@ def run_query_pipeline(
     if settings.hybrid_enabled:
         try:
             # Dense retrieval
-            dense_chunks = retriever.retrieve(question, filters=filters, limit=ann_k)
+            dense_chunks = retriever.retrieve(question, filters=combined_filters, limit=ann_k)
             dense_latency_ms = round((time.perf_counter() - ann_start) * 1000, 2)
 
             # Sparse retrieval (BM25)
@@ -128,14 +180,14 @@ def run_query_pipeline(
             LOGGER.warning("Hybrid retrieval failed, falling back to dense-only: %s", exc)
             # Fall back to dense-only retrieval
             try:
-                chunks = retriever.retrieve(question, filters=filters, limit=ann_k)
+                chunks = retriever.retrieve(question, filters=combined_filters, limit=ann_k)
                 ann_latency_ms = round((time.perf_counter() - ann_start) * 1000, 2)
             except (VectorStoreConnectionError, VectorStoreError) as exc:
                 raise QueryPipelineError(f"Failed to retrieve context: {exc}") from exc
     else:
         # Dense-only retrieval
         try:
-            chunks = retriever.retrieve(question, filters=filters, limit=ann_k)
+            chunks = retriever.retrieve(question, filters=combined_filters, limit=ann_k)
         except (VectorStoreConnectionError, VectorStoreError) as exc:
             raise QueryPipelineError(f"Failed to retrieve context: {exc}") from exc
         ann_latency_ms = round((time.perf_counter() - ann_start) * 1000, 2)

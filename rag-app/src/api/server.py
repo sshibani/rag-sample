@@ -7,7 +7,6 @@ from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile
 
 from api.admin import router as admin_router
 from api.schemas import (
-    Citation,
     DeltaFileIngestResult,
     DeltaIngestResponse,
     FileIngestResult,
@@ -23,7 +22,7 @@ from config.settings import get_settings
 from data.extractors import detect_file_type, extract_text_from_docx, extract_text_from_pdf
 from data.loaders import document_from_text
 from pipeline.errors import IngestPipelineError, QueryPipelineError
-from pipeline.ingest_pipeline import DeltaSummary, IngestSummary, run_delta_ingest_pipeline, run_ingest_pipeline
+from pipeline.ingest_pipeline import IngestSummary, run_delta_ingest_pipeline, run_ingest_pipeline
 from pipeline.query_pipeline import run_query_pipeline
 from utils.logging import get_logger
 from vectorstore.errors import VectorStoreConnectionError, VectorStoreError
@@ -247,6 +246,7 @@ def query(request: QueryRequest) -> QueryResponse:
             request.question,
             top_k=request.top_k,
             filters=request.filters,
+            recency_days=request.recency_days,
             embedding_provider=request.embedding_provider,
             llm_provider=request.llm_provider,
             session_id=request.session_id,
