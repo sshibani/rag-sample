@@ -4,12 +4,13 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from time import perf_counter
-from typing import Dict, Iterable, List, Sequence
+from typing import Dict, List, Sequence
 
 from config.settings import get_settings
 from data.chunkers import Chunk, chunk_documents
 from data.loaders import Document, load_documents
 from data.preprocess import clean_documents
+from data.structure_chunkers import chunk_document_structured, detect_doc_type
 from embeddings.base import Embeddings
 from embeddings.openai_embedder import OpenAIEmbedder
 from pipeline.delta import DeltaSummary, compute_delta, should_skip_file
@@ -30,6 +31,44 @@ def _instantiate_embeddings(provider: str) -> Embeddings:
 
         return HuggingFaceEmbedder()
     raise ValueError(f"Unsupported embedding provider: {provider}")
+
+
+def _chunk_documents_with_strategy(
+    docs: Sequence[Document],
+    *,
+    chunk_size: int | None = None,
+    chunk_overlap: int | None = None,
+) -> List[Chunk]:
+    """
+    Chunk documents using either simple or structure-aware chunking.
+
+    Args:
+        docs: Documents to chunk
+        chunk_size: Chunk size override (for simple chunker)
+        chunk_overlap: Chunk overlap override (for simple chunker)
+
+    Returns:
+        List of chunks
+    """
+    settings = get_settings()
+
+    if settings.chunker_type == "structure":
+        # Use structure-aware chunking
+        all_chunks: List[Chunk] = []
+        for doc in docs:
+            doc_type = detect_doc_type(doc)
+            chunks = chunk_document_structured(
+                doc,
+                doc_type=doc_type,
+                min_tokens=settings.structure_chunk_min_tokens,
+                max_tokens=settings.structure_chunk_max_tokens,
+                overlap_percent=settings.structure_chunk_overlap_percent,
+            )
+            all_chunks.extend(chunks)
+        return all_chunks
+    else:
+        # Use simple recursive character chunking
+        return chunk_documents(docs, chunk_size=chunk_size, chunk_overlap=chunk_overlap)
 
 
 @dataclass
@@ -76,7 +115,7 @@ def run_ingest_pipeline(
 
     try:
         with time_block("chunking documents", logger_name="ingest"):
-            chunks = chunk_documents(
+            chunks = _chunk_documents_with_strategy(
                 cleaned_docs,
                 chunk_size=chunk_size,
                 chunk_overlap=chunk_overlap,
@@ -233,7 +272,7 @@ def run_delta_ingest_pipeline(
                 continue
 
             # Chunk the document
-            chunks = chunk_documents([doc], chunk_size=chunk_size, chunk_overlap=chunk_overlap)
+            chunks = _chunk_documents_with_strategy([doc], chunk_size=chunk_size, chunk_overlap=chunk_overlap)
 
             if not chunks:
                 LOGGER.warning("No chunks produced for %s", file_name)
