@@ -250,17 +250,24 @@ def query(request: QueryRequest) -> QueryResponse:
             embedding_provider=request.embedding_provider,
             llm_provider=request.llm_provider,
             session_id=request.session_id,
+            enable_classification=request.enable_classification,
+            override_query_type=request.override_query_type,
         )
     except QueryPipelineError as exc:
         LOGGER.error("Query failed: %s", exc, exc_info=True)
         raise HTTPException(status_code=500, detail=str(exc)) from exc
     LOGGER.info("Answered question '%s'", request.question)
 
-    # Include rerank provider in metadata if reranking is enabled
+    # Build metadata
     settings = get_settings()
-    meta = None
-    if settings.rerank_enabled and settings.rerank_provider != "none":
-        meta = QueryResponseMeta(rerank_provider=settings.rerank_provider)
+    classification_metadata = result.get("classification_metadata", {})
+    meta = QueryResponseMeta(
+        rerank_provider=settings.rerank_provider if settings.rerank_enabled else None,
+        query_type=classification_metadata.get("query_type"),
+        classification_confidence=classification_metadata.get("classification_confidence"),
+        entities_detected=classification_metadata.get("entities_detected"),
+        routing_strategy=classification_metadata.get("routing_strategy"),  # Only in debug mode
+    )
 
     return QueryResponse(
         answer=result["answer"],

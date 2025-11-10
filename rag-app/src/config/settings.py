@@ -87,6 +87,18 @@ class Settings(BaseModel):
     rewrite_mode: Literal["heuristic", "llm"] = Field(default="heuristic", alias="REWRITE_MODE")
     acronym_dict_path: str = Field(default=".cache/acronym_dict.json", alias="ACRONYM_DICT_PATH")
 
+    # Query classification settings
+    query_classification_enabled: bool = Field(default=True, alias="QUERY_CLASSIFICATION_ENABLED")
+    classifier_type: Literal["rule", "ml"] = Field(default="rule", alias="CLASSIFIER_TYPE")
+    classifier_confidence_threshold: float = Field(
+        default=0.6, alias="CLASSIFIER_CONFIDENCE_THRESHOLD", ge=0.0, le=1.0
+    )
+    entity_extraction_enabled: bool = Field(default=True, alias="ENTITY_EXTRACTION_ENABLED")
+    entity_boost_factor: float = Field(default=1.5, alias="ENTITY_BOOST_FACTOR", ge=1.0)
+    entity_expansion_dict_path: Optional[str] = Field(
+        default=None, alias="ENTITY_EXPANSION_DICT_PATH"
+    )
+
     debug: bool = Field(default=False, alias="DEBUG")
     admin_api_enabled: bool = Field(default=True, alias="ADMIN_API_ENABLED")
     rerank_provider: Literal["none", "bge", "cohere", "jina", "voyage", "llm"] = Field(

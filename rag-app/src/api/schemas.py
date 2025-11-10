@@ -69,6 +69,16 @@ class QueryRequest(BaseModel):
     session_id: Optional[str] = Field(default=None, alias="sessionId")
     embedding_provider: str | None = Field(default=None)
     llm_provider: str | None = Field(default=None)
+    enable_classification: bool = Field(
+        default=True,
+        alias="enableClassification",
+        description="Enable query classification and routing",
+    )
+    override_query_type: Optional[str] = Field(
+        default=None,
+        alias="overrideQueryType",
+        description="Manually override query type classification",
+    )
     model_config = ConfigDict(populate_by_name=True)
 
 
@@ -92,6 +102,10 @@ class Usage(BaseModel):
 
 class QueryResponseMeta(BaseModel):
     rerank_provider: Optional[str] = Field(default=None, alias="rerankProvider")
+    query_type: Optional[str] = Field(default=None, alias="queryType")
+    classification_confidence: Optional[float] = Field(default=None, alias="classificationConfidence")
+    entities_detected: Optional[List[str]] = Field(default=None, alias="entitiesDetected")
+    routing_strategy: Optional[Dict[str, Any]] = Field(default=None, alias="routingStrategy")
     model_config = ConfigDict(populate_by_name=True)
 
 
