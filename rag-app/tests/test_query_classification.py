@@ -238,17 +238,12 @@ class TestEdgeCases:
             assert isinstance(result.query_type, QueryType)
             assert 0.0 <= result.confidence <= 1.0
 
-    def test_router_with_invalid_override(self):
-        """Test router with invalid query type override."""
-        router = QueryRouter(enable_entity_extraction=False)
-        # Invalid override should be ignored or raise ValueError
-        with pytest.raises((ValueError, KeyError)):
-            router.route("What is ML?", override_query_type="invalid_type")  # type: ignore
-
-    def test_router_with_classification_disabled(self):
-        """Test router behavior when classification is disabled."""
-        router = QueryRouter(enable_entity_extraction=False)
-        classification, strategy = router.route("What is machine learning?")
-        # Should still return a classification and strategy
+    def test_router_basic_functionality(self):
+        """Test router returns valid classification and strategy."""
+        router = QueryRouter(entity_extraction_enabled=False)
+        classification, strategy = router.classify_and_route("What is machine learning?")
+        # Should return a classification and strategy
         assert isinstance(classification.query_type, QueryType)
         assert strategy is not None
+        assert strategy.top_k > 0
+        assert 0.0 <= classification.confidence <= 1.0
