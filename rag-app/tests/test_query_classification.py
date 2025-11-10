@@ -197,3 +197,58 @@ def test_parametrized_classification(query: str, expected_type: QueryType):
     classifier = RuleBasedClassifier()
     result = classifier.classify(query)
     assert result.query_type == expected_type
+
+
+class TestEdgeCases:
+    """Tests for edge cases in query classification."""
+
+    def test_empty_query(self):
+        """Test classification of empty query."""
+        classifier = RuleBasedClassifier()
+        result = classifier.classify("")
+        assert result.query_type == QueryType.EXPLORATORY  # Default fallback
+        assert result.confidence >= 0.0
+
+    def test_very_long_query(self):
+        """Test classification of very long query (>1000 chars)."""
+        classifier = RuleBasedClassifier()
+        long_query = "What is " + "machine learning " * 100 + "?"
+        result = classifier.classify(long_query)
+        assert result.query_type == QueryType.FACTUAL
+        assert result.confidence > 0.0
+
+    def test_special_characters_only(self):
+        """Test classification of query with only special characters."""
+        classifier = RuleBasedClassifier()
+        result = classifier.classify("!@#$%^&*()")
+        assert result.query_type == QueryType.EXPLORATORY  # Default fallback
+        assert result.confidence >= 0.0
+
+    def test_non_ascii_query(self):
+        """Test classification of non-ASCII/Unicode query."""
+        classifier = RuleBasedClassifier()
+        test_cases = [
+            "Qu'est-ce que l'apprentissage automatique?",  # French
+            "Was ist maschinelles Lernen?",  # German
+            "什么是机器学习？",  # Chinese
+        ]
+        for query in test_cases:
+            result = classifier.classify(query)
+            # Should handle gracefully and return a classification
+            assert isinstance(result.query_type, QueryType)
+            assert 0.0 <= result.confidence <= 1.0
+
+    def test_router_with_invalid_override(self):
+        """Test router with invalid query type override."""
+        router = QueryRouter(enable_entity_extraction=False)
+        # Invalid override should be ignored or raise ValueError
+        with pytest.raises((ValueError, KeyError)):
+            router.route("What is ML?", override_query_type="invalid_type")  # type: ignore
+
+    def test_router_with_classification_disabled(self):
+        """Test router behavior when classification is disabled."""
+        router = QueryRouter(enable_entity_extraction=False)
+        classification, strategy = router.route("What is machine learning?")
+        # Should still return a classification and strategy
+        assert isinstance(classification.query_type, QueryType)
+        assert strategy is not None

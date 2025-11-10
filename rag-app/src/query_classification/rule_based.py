@@ -187,7 +187,7 @@ class RuleBasedClassifier:
             return QueryType.EXPLORATORY, 0.4
 
         # Find query type with highest score
-        max_type = max(scores, key=scores.get)  # type: ignore
+        max_type: QueryType = max(scores, key=lambda k: scores[k])
         max_score = scores[max_type]
 
         # Confidence based on score proportion

@@ -163,8 +163,8 @@ def run_query_pipeline(
                 routing_ann_k,
                 routing_diversity,
             )
-        except Exception as exc:
-            LOGGER.warning("Query classification failed, using defaults: %s", exc)
+        except (ValueError, RuntimeError, ImportError) as exc:
+            LOGGER.warning("Query classification failed, using defaults: %s", exc, exc_info=True)
 
     top_k_target = routing_top_k
 

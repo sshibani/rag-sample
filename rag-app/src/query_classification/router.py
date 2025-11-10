@@ -52,10 +52,17 @@ class QueryRouter:
         # Classify query
         classification = self._classifier.classify(query)
 
-        # Extract entities if enabled
+        # Extract entities if enabled and create new classification result
         if self.entity_extraction_enabled:
+            from query_classification.types import ClassificationResult
+
             entities = self._entity_extractor.extract_and_expand(query)
-            classification.entities = entities
+            classification = ClassificationResult(
+                query_type=classification.query_type,
+                confidence=classification.confidence,
+                entities=entities,
+                features=classification.features,
+            )
 
         # Get routing strategy
         if classification.confidence >= self.confidence_threshold:
