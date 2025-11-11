@@ -79,6 +79,23 @@ class QueryRequest(BaseModel):
         alias="overrideQueryType",
         description="Manually override query type classification",
     )
+    mmr_enabled: Optional[bool] = Field(
+        default=None,
+        alias="mmrEnabled",
+        description="Enable/disable MMR diversity filtering",
+    )
+    mmr_lambda: Optional[float] = Field(
+        default=None,
+        ge=0.0,
+        le=1.0,
+        alias="mmrLambda",
+        description="MMR lambda parameter (0.0=diversity, 1.0=relevance)",
+    )
+    diversity_mode: Optional[str] = Field(
+        default=None,
+        alias="diversityMode",
+        description="Diversity mode: document, semantic, temporal, or hybrid",
+    )
     model_config = ConfigDict(populate_by_name=True)
 
 
@@ -106,6 +123,7 @@ class QueryResponseMeta(BaseModel):
     classification_confidence: Optional[float] = Field(default=None, alias="classificationConfidence")
     entities_detected: Optional[List[str]] = Field(default=None, alias="entitiesDetected")
     routing_strategy: Optional[Dict[str, Any]] = Field(default=None, alias="routingStrategy")
+    diversity_metadata: Optional[Dict[str, Any]] = Field(default=None, alias="diversityMetadata")
     model_config = ConfigDict(populate_by_name=True)
 
 
