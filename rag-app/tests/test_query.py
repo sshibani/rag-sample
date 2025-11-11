@@ -95,6 +95,13 @@ def test_query_pipeline_reranks_chunks(monkeypatch: pytest.MonkeyPatch) -> None:
         debug = True
         hybrid_enabled = False
         rewrite_enabled = False
+        query_classification_enabled = False
+        mmr_enabled = False
+        mmr_lambda = 0.7
+        diversity_mode = "hybrid"
+        diversity_per_doc = 2
+        diversity_temporal_enabled = False
+        diversity_temporal_recent_days = 30
 
         @property
         def rerank_enabled(self) -> bool:
@@ -145,6 +152,13 @@ def test_query_pipeline_rerank_timeout_falls_back(monkeypatch: pytest.MonkeyPatc
         debug = True
         hybrid_enabled = False
         rewrite_enabled = False
+        query_classification_enabled = False
+        mmr_enabled = False
+        mmr_lambda = 0.7
+        diversity_mode = "hybrid"
+        diversity_per_doc = 2
+        diversity_temporal_enabled = False
+        diversity_temporal_recent_days = 30
 
         @property
         def rerank_enabled(self) -> bool:

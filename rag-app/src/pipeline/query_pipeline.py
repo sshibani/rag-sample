@@ -254,6 +254,49 @@ def run_query_pipeline(
 
     LOGGER.info("Retrieved %d chunks (limit=%d)", len(chunks), ann_k)
 
+    # Apply diversity filtering if enabled (MMR)
+    diversity_metadata: Dict[str, Any] = {}
+    if settings.mmr_enabled and chunks:
+        from retrieval.diversity import apply_diversity
+
+        chunks_before = len(chunks)
+        diversity_start = time.perf_counter()
+
+        # Get query embedding (reuse from retriever - need to re-embed)
+        query_embedding = embeddings.embed_texts([question])[0]
+
+        # Store embeddings in chunk metadata for MMR
+        # Note: Qdrant doesn't return embeddings by default, so we need to handle this
+        # For now, MMR will work without embeddings using document-level diversity
+
+        chunks = apply_diversity(
+            chunks=chunks,
+            query_embedding=query_embedding,
+            mode=settings.diversity_mode,
+            lambda_param=settings.mmr_lambda,
+            max_per_doc=settings.diversity_per_doc,
+            temporal_enabled=settings.diversity_temporal_enabled,
+            temporal_recent_days=settings.diversity_temporal_recent_days,
+        )
+
+        diversity_latency_ms = round((time.perf_counter() - diversity_start) * 1000, 2)
+        diversity_metadata = {
+            "mode": settings.diversity_mode,
+            "lambda": settings.mmr_lambda,
+            "original_count": chunks_before,
+            "after_diversity": len(chunks),
+            "latency_ms": diversity_latency_ms,
+        }
+
+        LOGGER.info(
+            "Diversity filtering: %d → %d chunks (mode=%s, lambda=%.2f, latency=%.2fms)",
+            chunks_before,
+            len(chunks),
+            settings.diversity_mode,
+            settings.mmr_lambda,
+            diversity_latency_ms,
+        )
+
     metrics: Dict[str, Any] = {
         "ann_k": len(chunks),
         "ann_latency_ms": ann_latency_ms,
@@ -261,6 +304,10 @@ def run_query_pipeline(
         "rerank_enabled": False,
         "skipped_reason": None,
     }
+
+    # Add diversity metrics
+    if diversity_metadata:
+        metrics["diversity"] = diversity_metadata
 
     rerank_scores: Dict[str, float] | None = None
     if settings.rerank_enabled:
@@ -312,12 +359,18 @@ def run_query_pipeline(
         raise QueryPipelineError(f"Failed to generate answer: {exc}") from exc
 
     citations = _build_citations(chunks)
-    return {
+    response = {
         "answer": answer,
         "citations": citations,
         "snippets": chunks,
         "classification_metadata": classification_metadata,
     }
+
+    # Add diversity metadata in debug mode
+    if settings.debug and diversity_metadata:
+        response["diversity_metadata"] = diversity_metadata
+
+    return response
 
 
 def _run_rerank(

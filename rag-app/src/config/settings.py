@@ -116,6 +116,16 @@ class Settings(BaseModel):
     jina_api_key: Optional[str] = Field(default=None, alias="JINA_API_KEY")
     voyage_api_key: Optional[str] = Field(default=None, alias="VOYAGE_API_KEY")
 
+    # MMR diversity settings
+    mmr_enabled: bool = Field(default=True, alias="MMR_ENABLED")
+    mmr_lambda: float = Field(default=0.7, alias="MMR_LAMBDA", ge=0.0, le=1.0)
+    diversity_mode: Literal["document", "semantic", "temporal", "hybrid"] = Field(
+        default="hybrid", alias="DIVERSITY_MODE"
+    )
+    diversity_per_doc: int = Field(default=2, alias="DIVERSITY_PER_DOC", ge=0)
+    diversity_temporal_enabled: bool = Field(default=False, alias="DIVERSITY_TEMPORAL_ENABLED")
+    diversity_temporal_recent_days: int = Field(default=30, alias="DIVERSITY_TEMPORAL_RECENT_DAYS", ge=1)
+
     # Web scraping settings
     web_scraper_user_agent: str = Field(default="RAGBot/1.0", alias="WEB_SCRAPER_USER_AGENT")
     web_scraper_timeout_seconds: int = Field(default=10, alias="WEB_SCRAPER_TIMEOUT_SECONDS", ge=1)
