@@ -17,10 +17,10 @@ class RuleBasedClassifier:
 
     # Pattern definitions for each query type
     FACTUAL_PATTERNS = [
-        r"\bwho\s+(is|are|was|were)\b",
+        r"\bwho\s+(is|are|was|were|invented|created|discovered|founded|wrote|made|built)\b",
         r"\bwhat\s+(is|are|was|were)\b",
-        r"\bwhen\s+(is|are|was|were|did|does)\b",
-        r"\bwhere\s+(is|are|was|were)\b",
+        r"\bwhen\s+(is|are|was|were|did|does|was\s+\w+\s+created|was\s+\w+\s+invented)\b",
+        r"\bwhere\s+(is|are|was|were|did)\b",
         r"\bdefine\b",
         r"\bdefinition\s+of\b",
         r"\bmeaning\s+of\b",
@@ -165,6 +165,15 @@ class RuleBasedClassifier:
 
         return scores
 
+    # Priority order for tie-breaking (higher index = higher priority)
+    _TYPE_PRIORITY = {
+        QueryType.EXPLORATORY: 0,
+        QueryType.FACTUAL: 1,
+        QueryType.COMPARATIVE: 2,
+        QueryType.PROCEDURAL: 3,
+        QueryType.ANALYTICAL: 4,  # Analytical takes precedence in ties
+    }
+
     def _compute_classification(
         self,
         scores: Dict[QueryType, int],
@@ -186,8 +195,11 @@ class RuleBasedClassifier:
         if total_score == 0:
             return QueryType.EXPLORATORY, 0.4
 
-        # Find query type with highest score
-        max_type: QueryType = max(scores, key=lambda k: scores[k])
+        # Find query type with highest score (use priority for tie-breaking)
+        max_type: QueryType = max(
+            scores,
+            key=lambda k: (scores[k], self._TYPE_PRIORITY.get(k, 0))
+        )
         max_score = scores[max_type]
 
         # Confidence based on score proportion

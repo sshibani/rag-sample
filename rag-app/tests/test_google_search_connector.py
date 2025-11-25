@@ -242,18 +242,20 @@ class TestGoogleSearchConnector:
     @responses.activate
     def test_fetch_full_content_with_fallback(self, mock_service) -> None:
         """Test full content mode with fallback to snippet on errors."""
-        # Mock: first URL succeeds, second fails
+        # Mock: first URL succeeds, second fails (add multiple responses for retries)
         responses.add(
             responses.GET,
             "https://www.python.org",
             body="<html><body><h1>Python</h1><p>Full content</p></body></html>",
             status=200,
         )
-        responses.add(
-            responses.GET,
-            "https://example.com/python-tutorial",
-            status=404,
-        )
+        # Add multiple 404 responses for retry attempts
+        for _ in range(3):
+            responses.add(
+                responses.GET,
+                "https://example.com/python-tutorial",
+                status=404,
+            )
         responses.add(
             responses.GET,
             "https://docs.python.org",
@@ -261,10 +263,15 @@ class TestGoogleSearchConnector:
             status=200,
         )
 
+        # Create WebExtractor with no retries to speed up test
+        from connectors.web_extractor import WebExtractor
+        web_extractor = WebExtractor(max_retries=1, respect_robots_txt=False, use_cache=False)
+
         connector = GoogleSearchConnector(
             api_key="test-api-key",
             search_engine_id="test-engine-id",
             fetch_full_content=True,
+            web_extractor=web_extractor,
         )
 
         docs = connector.fetch("Python", max_results=3)
@@ -318,15 +325,26 @@ class TestGoogleSearchConnector:
         assert results[0].position == 1
         assert results[14].position == 15
 
-    def test_fetch_respects_max_results_setting(self, connector: GoogleSearchConnector) -> None:
+    def test_fetch_respects_max_results_setting(self, mock_service) -> None:
         """Test that fetch respects GOOGLE_MAX_RESULTS setting."""
+        # Create mock settings that returns google_max_results=2
         with patch("connectors.google_search.get_settings") as mock_settings:
-            mock_settings.return_value.google_max_results = 2
+            mock_settings_obj = MagicMock()
+            mock_settings_obj.google_api_key = "test-api-key"
+            mock_settings_obj.google_search_engine_id = "test-engine-id"
+            mock_settings_obj.google_fetch_full_content = False
+            mock_settings_obj.google_max_results = 2
+            mock_settings.return_value = mock_settings_obj
+
+            connector = GoogleSearchConnector(
+                api_key="test-api-key",
+                search_engine_id="test-engine-id",
+            )
 
             docs = connector.fetch("test", max_results=100)
 
             # Should be capped at 2 per settings
-            assert len(docs) <= 2
+            assert len(docs) == 2
 
     def test_search_result_dataclass(self) -> None:
         """Test SearchResult dataclass."""
