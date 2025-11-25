@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from typing import Dict, Optional, Sequence
 
 from config.settings import get_settings
@@ -242,13 +243,17 @@ class KnowledgeGraphBuilder:
 
 
 _builder: Optional[KnowledgeGraphBuilder] = None
+_builder_lock = threading.Lock()
 
 
 def get_graph_builder() -> KnowledgeGraphBuilder:
-    """Get or create the graph builder singleton."""
+    """Get or create the graph builder singleton (thread-safe)."""
     global _builder
     if _builder is None:
-        _builder = KnowledgeGraphBuilder()
+        with _builder_lock:
+            # Double-check after acquiring lock
+            if _builder is None:
+                _builder = KnowledgeGraphBuilder()
     return _builder
 
 

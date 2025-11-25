@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from contextlib import contextmanager
 from typing import Any, Dict, Generator, List, Optional
 
@@ -15,39 +16,45 @@ from utils.logging import get_logger
 LOGGER = get_logger("neo4j_client")
 
 _driver: Optional[Driver] = None
+_driver_lock = threading.Lock()
 
 
 def get_driver() -> Driver:
-    """Get or create Neo4j driver singleton."""
+    """Get or create Neo4j driver singleton (thread-safe)."""
     global _driver
     if _driver is None:
-        settings = get_settings()
-        if not settings.neo4j_enabled:
-            raise GraphConnectionError("Neo4j is disabled (NEO4J_ENABLED=false)")
+        with _driver_lock:
+            # Double-check after acquiring lock
+            if _driver is None:
+                settings = get_settings()
+                if not settings.neo4j_enabled:
+                    raise GraphConnectionError("Neo4j is disabled (NEO4J_ENABLED=false)")
 
-        try:
-            _driver = GraphDatabase.driver(
-                settings.neo4j_uri,
-                auth=(settings.neo4j_user, settings.neo4j_password or ""),
-                max_connection_pool_size=settings.neo4j_max_connection_pool_size,
-                connection_acquisition_timeout=settings.neo4j_connection_timeout,
-            )
-            _driver.verify_connectivity()
-            LOGGER.info("Connected to Neo4j at %s", settings.neo4j_uri)
-        except Exception as exc:
-            LOGGER.error("Failed to connect to Neo4j: %s", exc)
-            raise GraphConnectionError(f"Failed to connect to Neo4j: {exc}") from exc
+                try:
+                    _driver = GraphDatabase.driver(
+                        settings.neo4j_uri,
+                        auth=(settings.neo4j_user, settings.neo4j_password or ""),
+                        max_connection_pool_size=settings.neo4j_max_connection_pool_size,
+                        connection_acquisition_timeout=settings.neo4j_connection_timeout,
+                        max_transaction_retry_time=30.0,  # Prevent indefinite blocking
+                    )
+                    _driver.verify_connectivity()
+                    LOGGER.info("Connected to Neo4j at %s", settings.neo4j_uri)
+                except Exception as exc:
+                    LOGGER.error("Failed to connect to Neo4j: %s", exc)
+                    raise GraphConnectionError(f"Failed to connect to Neo4j: {exc}") from exc
 
     return _driver
 
 
 def close_driver() -> None:
-    """Close the Neo4j driver."""
+    """Close the Neo4j driver (thread-safe)."""
     global _driver
-    if _driver is not None:
-        _driver.close()
-        _driver = None
-        LOGGER.info("Neo4j driver closed")
+    with _driver_lock:
+        if _driver is not None:
+            _driver.close()
+            _driver = None
+            LOGGER.info("Neo4j driver closed")
 
 
 @contextmanager

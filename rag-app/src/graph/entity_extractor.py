@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import threading
 from typing import List, Optional, Set
 
 from config.settings import get_settings
@@ -11,27 +12,31 @@ from utils.logging import get_logger
 LOGGER = get_logger("graph_entity_extractor")
 
 _NLP_MODEL = None
+_NLP_MODEL_LOCK = threading.Lock()
 
 
 def _load_spacy_model():
-    """Lazy load spaCy model for entity extraction."""
+    """Lazy load spaCy model for entity extraction (thread-safe)."""
     global _NLP_MODEL
     if _NLP_MODEL is None:
-        try:
-            import spacy
+        with _NLP_MODEL_LOCK:
+            # Double-check after acquiring lock
+            if _NLP_MODEL is None:
+                try:
+                    import spacy
 
-            try:
-                _NLP_MODEL = spacy.load("en_core_web_sm")
-                LOGGER.info("Loaded spaCy model: en_core_web_sm")
-            except OSError:
-                LOGGER.warning(
-                    "spaCy model 'en_core_web_sm' not found. "
-                    "Install with: python -m spacy download en_core_web_sm"
-                )
-                _NLP_MODEL = None
-        except ImportError:
-            LOGGER.warning("spaCy not installed. Entity extraction disabled.")
-            _NLP_MODEL = None
+                    try:
+                        _NLP_MODEL = spacy.load("en_core_web_sm")
+                        LOGGER.info("Loaded spaCy model: en_core_web_sm")
+                    except OSError:
+                        LOGGER.warning(
+                            "spaCy model 'en_core_web_sm' not found. "
+                            "Install with: python -m spacy download en_core_web_sm"
+                        )
+                        _NLP_MODEL = None
+                except ImportError:
+                    LOGGER.warning("spaCy not installed. Entity extraction disabled.")
+                    _NLP_MODEL = None
     return _NLP_MODEL
 
 
@@ -176,13 +181,17 @@ class GraphEntityExtractor:
 
 
 _extractor: Optional[GraphEntityExtractor] = None
+_extractor_lock = threading.Lock()
 
 
 def get_entity_extractor() -> GraphEntityExtractor:
-    """Get or create the entity extractor singleton."""
+    """Get or create the entity extractor singleton (thread-safe)."""
     global _extractor
     if _extractor is None:
-        _extractor = GraphEntityExtractor()
+        with _extractor_lock:
+            # Double-check after acquiring lock
+            if _extractor is None:
+                _extractor = GraphEntityExtractor()
     return _extractor
 
 
