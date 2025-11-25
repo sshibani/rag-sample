@@ -1,6 +1,7 @@
 # CLAUDE.md
 
 **Changelog:**
+- **2025-11-25**: Add Neo4j knowledge graph integration for entity extraction and graph-based retrieval (Phase 1)
 - **2025-11-11**: Implement MMR diversity control with document, semantic, temporal, and hybrid modes
 - **2025-11-10**: Implement query classification and routing with rule-based classifier and entity extraction
 - **2025-11-07**: Implement delta-aware ingestion with content hashing and differential updates
@@ -32,6 +33,7 @@ The system allows users to upload documents, embed them into a vector store, and
 - `src/api/`: FastAPI server and schemas
 - `src/prompting/`: Prompt templates and builders for grounded QA
 - `src/query_classification/`: Query classification and routing logic
+- `src/graph/`: Neo4j knowledge graph integration
 
 ### Frontend Architecture
 - Next.js App Router with TypeScript
@@ -495,6 +497,77 @@ POST /query
 - Temporal diversity mixing
 - Hybrid mode composition
 - Edge cases (empty, single chunk, identical embeddings)
+
+### Knowledge Graph (Neo4j)
+
+The system supports an optional **Neo4j knowledge graph** for entity-based retrieval alongside vector search. This is Phase 1 of a 3-phase integration.
+
+**Architecture:**
+- **Entity Extraction**: spaCy-based extraction during ingestion (PERSON, ORG, GPE, PRODUCT, etc.)
+- **Graph Schema**: Document → Chunk → Entity with HAS_CHUNK and MENTIONS relationships
+- **Bidirectional IDs**: `chunk_uuid` in Neo4j matches Qdrant point ID for cross-database lookups
+- **Graceful Degradation**: If Neo4j unavailable, ingestion continues with Qdrant-only mode
+
+**Graph Schema:**
+```cypher
+(:Document {doc_id, file_name, file_hash, source, ingest_time})
+  -[:HAS_CHUNK {position}]->
+(:Chunk {chunk_uuid, doc_id, chunk_id, text_preview, chunk_hash})
+  -[:MENTIONS {count}]->
+(:Entity {name, type, normalized_name})
+```
+
+**Configuration:**
+```bash
+# Enable Neo4j integration
+NEO4J_ENABLED=true
+NEO4J_URI=bolt://localhost:7687
+NEO4J_USER=neo4j
+NEO4J_PASSWORD=password
+NEO4J_DATABASE=neo4j
+NEO4J_MAX_CONNECTION_POOL_SIZE=50
+NEO4J_CONNECTION_TIMEOUT=30
+
+# Entity extraction settings
+GRAPH_ENTITY_EXTRACTION_ENABLED=true
+GRAPH_ENTITY_TYPES=PERSON,ORG,GPE,PRODUCT,EVENT,WORK_OF_ART,LAW,LANGUAGE
+GRAPH_CONCEPT_EXTRACTION_ENABLED=false
+GRAPH_BATCH_SIZE=500
+GRAPH_TEXT_PREVIEW_LENGTH=200
+```
+
+**Modules:**
+- `src/graph/neo4j_client.py`: Connection management with retry logic
+- `src/graph/entity_extractor.py`: spaCy-based entity extraction for ingestion
+- `src/graph/graph_builder.py`: Build graph from chunks during ingestion
+- `src/graph/schema.py`: Cypher constraints and indexes
+- `src/graph/types.py`: Type definitions (ExtractedEntity, ChunkEntities, etc.)
+
+**Docker Setup:**
+```bash
+cd rag-app/docker
+docker-compose up -d neo4j
+# Neo4j Browser: http://localhost:7474
+# Default credentials: neo4j / password123
+```
+
+**Useful Cypher Queries:**
+```cypher
+-- Find chunks mentioning an entity
+MATCH (c:Chunk)-[:MENTIONS]->(e:Entity {name: "Steve Jobs"})
+RETURN c.chunk_uuid, c.text_preview
+
+-- Find all entities in a document
+MATCH (d:Document {doc_id: $doc_id})-[:HAS_CHUNK]->(c)-[:MENTIONS]->(e)
+RETURN DISTINCT e.name, e.type
+
+-- Count nodes by type
+MATCH (n) RETURN labels(n) as type, count(*) as count
+```
+
+**Testing:**
+- `tests/test_graph_entity_extractor.py`: Entity extraction unit tests
+- `tests/test_graph_builder.py`: Graph builder unit tests (mocked Neo4j)
 
 ### Retrieval
 - Default `top_k=5` (or overridden by classification routing)

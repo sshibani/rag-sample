@@ -280,6 +280,8 @@ def query(request: QueryRequest) -> QueryResponse:
 
 @app.get("/health")
 def health() -> dict[str, object]:
+    from graph import health_check as graph_health_check
+
     store = QdrantVectorStore()
     try:
         collections = store.health_check()
@@ -287,10 +289,18 @@ def health() -> dict[str, object]:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except VectorStoreError as exc:  # pragma: no cover - I/O
         raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+    # Get graph health (non-fatal if fails)
+    try:
+        graph_status = graph_health_check()
+    except Exception as exc:
+        graph_status = {"status": "error", "error": str(exc)}
+
     return {
         "status": "ok",
         "collection_count": len(collections.collections),
         "collections": [col.name for col in collections.collections],
+        "graph": graph_status,
     }
 
 

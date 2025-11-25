@@ -14,6 +14,8 @@ from embeddings.base import Embeddings
 from embeddings.openai_embedder import OpenAIEmbedder
 from pipeline.delta import DeltaSummary, compute_delta, should_skip_file
 from pipeline.errors import IngestPipelineError
+from graph.graph_builder import build_graph_from_chunks
+from graph.errors import GraphError
 from utils.logging import get_logger
 from utils.timing import time_block
 from vectorstore.errors import VectorStoreConnectionError, VectorStoreError
@@ -142,6 +144,17 @@ def run_ingest_pipeline(
             vector_store.upsert(vectors, payloads, ids, batch_size=batch_size)
     except (VectorStoreConnectionError, VectorStoreError) as exc:
         raise IngestPipelineError(f"Failed to upsert vectors: {exc}") from exc
+
+    # Build knowledge graph (if enabled)
+    try:
+        with time_block("building knowledge graph", logger_name="ingest"):
+            graph_result = build_graph_from_chunks(chunks)
+        if graph_result.errors:
+            LOGGER.warning("Graph build had %d errors", len(graph_result.errors))
+    except GraphError as exc:
+        LOGGER.warning("Graph build failed (non-fatal): %s", exc)
+    except Exception as exc:
+        LOGGER.warning("Unexpected graph build error (non-fatal): %s", exc)
 
     LOGGER.info("Ingest pipeline complete.")
     duration_ms = int((perf_counter() - started) * 1000)
@@ -303,6 +316,16 @@ def run_delta_ingest_pipeline(
 
                     # Upsert
                     vector_store.upsert(vectors, payloads, ids, batch_size=batch_size)
+
+                    # Build knowledge graph for upserted chunks (if enabled)
+                    try:
+                        graph_result = build_graph_from_chunks(chunks_to_upsert)
+                        if graph_result.errors:
+                            LOGGER.warning("Graph build had %d errors for doc_id=%s", len(graph_result.errors), doc_id)
+                    except GraphError as exc:
+                        LOGGER.warning("Graph build failed for doc_id=%s (non-fatal): %s", doc_id, exc)
+                    except Exception as exc:
+                        LOGGER.warning("Unexpected graph build error for doc_id=%s (non-fatal): %s", doc_id, exc)
 
                 LOGGER.info(
                     "Delta for %s: +%d ~%d -%d =%d",

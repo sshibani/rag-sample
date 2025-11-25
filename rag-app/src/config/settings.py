@@ -150,6 +150,35 @@ class Settings(BaseModel):
     cache_ttl_google: int = Field(default=604800, alias="CACHE_TTL_GOOGLE", ge=0)  # 7 days
     cache_ttl_web: int = Field(default=604800, alias="CACHE_TTL_WEB", ge=0)  # 7 days
 
+    # Neo4j settings
+    neo4j_enabled: bool = Field(default=False, alias="NEO4J_ENABLED")
+    neo4j_uri: str = Field(default="bolt://localhost:7687", alias="NEO4J_URI")
+    neo4j_user: str = Field(default="neo4j", alias="NEO4J_USER")
+    neo4j_password: Optional[str] = Field(default=None, alias="NEO4J_PASSWORD")
+    neo4j_database: str = Field(default="neo4j", alias="NEO4J_DATABASE")
+    neo4j_max_connection_pool_size: int = Field(
+        default=50, alias="NEO4J_MAX_CONNECTION_POOL_SIZE", ge=1
+    )
+    neo4j_connection_timeout: int = Field(
+        default=30, alias="NEO4J_CONNECTION_TIMEOUT", ge=5
+    )
+
+    # Graph entity extraction settings
+    graph_entity_extraction_enabled: bool = Field(
+        default=True, alias="GRAPH_ENTITY_EXTRACTION_ENABLED"
+    )
+    graph_entity_types: str = Field(
+        default="PERSON,ORG,GPE,PRODUCT,EVENT,WORK_OF_ART,LAW,LANGUAGE",
+        alias="GRAPH_ENTITY_TYPES",
+    )
+    graph_concept_extraction_enabled: bool = Field(
+        default=False, alias="GRAPH_CONCEPT_EXTRACTION_ENABLED"
+    )
+    graph_batch_size: int = Field(default=500, alias="GRAPH_BATCH_SIZE", ge=1)
+    graph_text_preview_length: int = Field(
+        default=200, alias="GRAPH_TEXT_PREVIEW_LENGTH", ge=50
+    )
+
     model_config = ConfigDict(populate_by_name=True)
 
     @model_validator(mode="after")

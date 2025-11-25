@@ -36,6 +36,7 @@ dependencies = [
     "google-api-python-client>=2.100.0",
     "rank-bm25>=0.2.2",
     "spacy>=3.7.0",
+    "neo4j>=5.14.0",
 ]
 
 [project.optional-dependencies]
