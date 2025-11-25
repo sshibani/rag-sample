@@ -96,6 +96,18 @@ class QueryRequest(BaseModel):
         alias="diversityMode",
         description="Diversity mode: document, semantic, temporal, or hybrid",
     )
+    graph_enabled: Optional[bool] = Field(
+        default=None,
+        alias="graphEnabled",
+        description="Enable/disable graph-based retrieval",
+    )
+    graph_depth: Optional[int] = Field(
+        default=None,
+        ge=1,
+        le=3,
+        alias="graphDepth",
+        description="Graph traversal depth (1-3)",
+    )
     model_config = ConfigDict(populate_by_name=True)
 
 
@@ -124,6 +136,9 @@ class QueryResponseMeta(BaseModel):
     entities_detected: Optional[List[str]] = Field(default=None, alias="entitiesDetected")
     routing_strategy: Optional[Dict[str, Any]] = Field(default=None, alias="routingStrategy")
     diversity_metadata: Optional[Dict[str, Any]] = Field(default=None, alias="diversityMetadata")
+    graph_entities_found: Optional[List[str]] = Field(default=None, alias="graphEntitiesFound")
+    graph_chunks_added: Optional[int] = Field(default=None, alias="graphChunksAdded")
+    retrieval_sources: Optional[Dict[str, int]] = Field(default=None, alias="retrievalSources")
     model_config = ConfigDict(populate_by_name=True)
 
 

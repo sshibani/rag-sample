@@ -179,6 +179,26 @@ class Settings(BaseModel):
         default=200, alias="GRAPH_TEXT_PREVIEW_LENGTH", ge=50
     )
 
+    # Graph retrieval settings (Phase 2)
+    graph_retrieval_enabled: bool = Field(
+        default=False, alias="GRAPH_RETRIEVAL_ENABLED"
+    )
+    graph_traversal_depth: int = Field(
+        default=1, alias="GRAPH_TRAVERSAL_DEPTH", ge=1, le=3
+    )
+    graph_max_entities: int = Field(
+        default=10, alias="GRAPH_MAX_ENTITIES", ge=1, le=50
+    )
+    graph_retrieval_top_k: int = Field(
+        default=20, alias="GRAPH_RETRIEVAL_TOP_K", ge=1
+    )
+    graph_retrieval_weight: float = Field(
+        default=0.3, alias="GRAPH_RETRIEVAL_WEIGHT", ge=0.0, le=1.0
+    )
+    vector_retrieval_weight: float = Field(
+        default=0.7, alias="VECTOR_RETRIEVAL_WEIGHT", ge=0.0, le=1.0
+    )
+
     model_config = ConfigDict(populate_by_name=True)
 
     @model_validator(mode="after")
