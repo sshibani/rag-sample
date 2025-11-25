@@ -26,7 +26,7 @@ class TestRuleBasedClassifier:
 
         for query in test_cases:
             result = classifier.classify(query)
-            assert result.query_type == QueryType.FACTUAL
+            assert result.query_type == QueryType.FACTUAL, f"Expected FACTUAL for '{query}', got {result.query_type}"
             assert result.confidence > 0.0
 
     def test_analytical_queries(self):

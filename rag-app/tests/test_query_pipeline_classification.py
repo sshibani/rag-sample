@@ -10,6 +10,36 @@ from pipeline.query_pipeline import run_query_pipeline
 from query_classification.types import QueryType
 
 
+def _create_mock_settings(**overrides):
+    """Create mock settings with all required attributes."""
+    settings = MagicMock()
+    # Default settings
+    settings.default_top_k = 5
+    settings.embedding_provider = "openai"
+    settings.llm_provider = "openai"
+    settings.rerank_enabled = False
+    settings.rerank_provider = "none"
+    settings.rerank_diversity_per_doc = 3
+    settings.debug = False
+    settings.hybrid_enabled = False
+    settings.query_classification_enabled = True
+    settings.classifier_confidence_threshold = 0.6
+    settings.entity_extraction_enabled = False
+    settings.entity_expansion_dict_path = None
+    settings.mmr_enabled = False
+    settings.mmr_lambda = 0.7
+    settings.diversity_mode = "document"
+    settings.diversity_per_doc = 2
+    settings.diversity_temporal_enabled = False
+    settings.diversity_temporal_recent_days = 30
+
+    # Apply overrides
+    for key, value in overrides.items():
+        setattr(settings, key, value)
+
+    return settings
+
+
 @pytest.fixture
 def mock_vectorstore():
     """Mock QdrantVectorStore for testing."""
@@ -33,6 +63,7 @@ def mock_embeddings():
     with patch("pipeline.query_pipeline.OpenAIEmbedder") as mock_emb:
         embedder = MagicMock()
         embedder.embed_query.return_value = [0.1] * 1536
+        embedder.embed_texts.return_value = [[0.1] * 1536]
         embedder.dimension = 1536
         mock_emb.return_value = embedder
         yield mock_emb
@@ -48,22 +79,27 @@ def mock_llm():
         yield mock_llm_class
 
 
-def test_classification_enabled_in_pipeline(mock_vectorstore, mock_embeddings, mock_llm):
+@pytest.fixture
+def mock_retriever():
+    """Mock Retriever for testing."""
+    with patch("pipeline.query_pipeline.Retriever") as mock_ret:
+        retriever = MagicMock()
+        retriever.retrieve.return_value = [
+            {
+                "id": "chunk1",
+                "text": "Machine learning is a subset of AI.",
+                "score": 0.95,
+                "metadata": {"doc_id": "doc1", "source": "ml_guide.txt"},
+            }
+        ]
+        mock_ret.return_value = retriever
+        yield mock_ret
+
+
+def test_classification_enabled_in_pipeline(mock_vectorstore, mock_embeddings, mock_llm, mock_retriever):
     """Test that classification is enabled by default."""
     with patch("pipeline.query_pipeline.get_settings") as mock_settings:
-        settings = MagicMock()
-        settings.default_top_k = 5
-        settings.embedding_provider = "openai"
-        settings.llm_provider = "openai"
-        settings.rerank_enabled = False
-        settings.rerank_provider = "none"
-        settings.debug = False
-        settings.hybrid_enabled = False
-        settings.query_classification_enabled = True
-        settings.classifier_confidence_threshold = 0.6
-        settings.entity_extraction_enabled = False  # Disable for faster tests
-        settings.entity_expansion_dict_path = None
-        mock_settings.return_value = settings
+        mock_settings.return_value = _create_mock_settings()
 
         result = run_query_pipeline(
             "What is machine learning?",
@@ -77,19 +113,10 @@ def test_classification_enabled_in_pipeline(mock_vectorstore, mock_embeddings, m
         assert metadata["query_type"] == QueryType.FACTUAL.value
 
 
-def test_classification_disabled(mock_vectorstore, mock_embeddings, mock_llm):
+def test_classification_disabled(mock_vectorstore, mock_embeddings, mock_llm, mock_retriever):
     """Test that classification can be disabled."""
     with patch("pipeline.query_pipeline.get_settings") as mock_settings:
-        settings = MagicMock()
-        settings.default_top_k = 5
-        settings.embedding_provider = "openai"
-        settings.llm_provider = "openai"
-        settings.rerank_enabled = False
-        settings.rerank_provider = "none"
-        settings.debug = False
-        settings.hybrid_enabled = False
-        settings.query_classification_enabled = True
-        mock_settings.return_value = settings
+        mock_settings.return_value = _create_mock_settings()
 
         result = run_query_pipeline(
             "What is machine learning?",
@@ -102,23 +129,10 @@ def test_classification_disabled(mock_vectorstore, mock_embeddings, mock_llm):
         assert "query_type" not in metadata or metadata.get("query_type") is None
 
 
-def test_query_type_override(mock_vectorstore, mock_embeddings, mock_llm):
+def test_query_type_override(mock_vectorstore, mock_embeddings, mock_llm, mock_retriever):
     """Test that query type can be manually overridden."""
     with patch("pipeline.query_pipeline.get_settings") as mock_settings:
-        settings = MagicMock()
-        settings.default_top_k = 5
-        settings.embedding_provider = "openai"
-        settings.llm_provider = "openai"
-        settings.rerank_enabled = False
-        settings.rerank_provider = "none"
-        settings.debug = False
-        settings.hybrid_enabled = False
-        settings.query_classification_enabled = True
-        settings.classifier_confidence_threshold = 0.6
-        settings.entity_extraction_enabled = False
-        settings.entity_expansion_dict_path = None
-        settings.rerank_diversity_per_doc = 3
-        mock_settings.return_value = settings
+        mock_settings.return_value = _create_mock_settings()
 
         # Override to analytical even though it's a factual query
         result = run_query_pipeline(
@@ -132,22 +146,10 @@ def test_query_type_override(mock_vectorstore, mock_embeddings, mock_llm):
         # (classification_result is None when overriding)
 
 
-def test_classification_routing_affects_top_k(mock_vectorstore, mock_embeddings, mock_llm):
+def test_classification_routing_affects_top_k(mock_vectorstore, mock_embeddings, mock_llm, mock_retriever):
     """Test that routing strategy affects retrieval parameters."""
     with patch("pipeline.query_pipeline.get_settings") as mock_settings:
-        settings = MagicMock()
-        settings.default_top_k = 5
-        settings.embedding_provider = "openai"
-        settings.llm_provider = "openai"
-        settings.rerank_enabled = False
-        settings.rerank_provider = "none"
-        settings.debug = True  # Enable debug to see routing strategy
-        settings.hybrid_enabled = False
-        settings.query_classification_enabled = True
-        settings.classifier_confidence_threshold = 0.6
-        settings.entity_extraction_enabled = False
-        settings.entity_expansion_dict_path = None
-        mock_settings.return_value = settings
+        mock_settings.return_value = _create_mock_settings(debug=True)
 
         result = run_query_pipeline(
             "What is Python?",  # Factual query -> top_k=3
@@ -161,26 +163,14 @@ def test_classification_routing_affects_top_k(mock_vectorstore, mock_embeddings,
         assert strategy["top_k"] == 3  # Factual queries use top_k=3
 
 
-def test_classification_fallback_on_error(mock_vectorstore, mock_embeddings, mock_llm):
+def test_classification_fallback_on_error(mock_vectorstore, mock_embeddings, mock_llm, mock_retriever):
     """Test that pipeline falls back gracefully if classification fails."""
     with patch("pipeline.query_pipeline.get_settings") as mock_settings:
-        settings = MagicMock()
-        settings.default_top_k = 5
-        settings.embedding_provider = "openai"
-        settings.llm_provider = "openai"
-        settings.rerank_enabled = False
-        settings.rerank_provider = "none"
-        settings.debug = False
-        settings.hybrid_enabled = False
-        settings.query_classification_enabled = True
-        settings.classifier_confidence_threshold = 0.6
-        settings.entity_extraction_enabled = False
-        settings.entity_expansion_dict_path = None
-        mock_settings.return_value = settings
+        mock_settings.return_value = _create_mock_settings()
 
         # Mock QueryRouter to raise an exception
         with patch("pipeline.query_pipeline.QueryRouter") as mock_router_class:
-            mock_router_class.side_effect = Exception("Classification failed")
+            mock_router_class.side_effect = RuntimeError("Classification failed")
 
             # Should still work, falling back to defaults
             result = run_query_pipeline(

@@ -147,6 +147,8 @@ class GoogleSearchConnector:
                 break
 
             for idx, item in enumerate(items):
+                if len(results) >= max_results:
+                    break
                 result = SearchResult(
                     title=item.get("title", ""),
                     url=item.get("link", ""),
