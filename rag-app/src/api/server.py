@@ -261,12 +261,15 @@ def query(request: QueryRequest) -> QueryResponse:
     # Build metadata
     settings = get_settings()
     classification_metadata = result.get("classification_metadata", {})
+    graph_metadata = result.get("graph_metadata", {})
     meta = QueryResponseMeta(
         rerank_provider=settings.rerank_provider if settings.rerank_enabled else None,
         query_type=classification_metadata.get("query_type"),
         classification_confidence=classification_metadata.get("classification_confidence"),
         entities_detected=classification_metadata.get("entities_detected"),
         routing_strategy=classification_metadata.get("routing_strategy"),  # Only in debug mode
+        graph_entities_found=graph_metadata.get("entities_found"),
+        graph_chunks_added=graph_metadata.get("graph_chunks_retrieved"),
     )
 
     return QueryResponse(

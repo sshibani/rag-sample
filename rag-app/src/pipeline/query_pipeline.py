@@ -16,6 +16,7 @@ from prompting.builders import build_messages
 from query_classification.router import QueryRouter
 from query_classification.types import QueryType
 from retrieval.fusion import reciprocal_rank_fusion, simple_score_fusion
+from retrieval.graph_retriever import GraphRetriever
 from retrieval.reranker import (
     RerankError,
     RerankTimeout,
@@ -254,6 +255,72 @@ def run_query_pipeline(
 
     LOGGER.info("Retrieved %d chunks (limit=%d)", len(chunks), ann_k)
 
+    # Graph-based retrieval enhancement (if enabled)
+    graph_metadata: Dict[str, Any] = {}
+    if settings.graph_retrieval_enabled and settings.neo4j_enabled:
+        try:
+            graph_start = time.perf_counter()
+            graph_retriever = GraphRetriever(
+                max_depth=settings.graph_traversal_depth,
+                max_entities=settings.graph_max_entities,
+            )
+            graph_chunks = graph_retriever.retrieve(
+                question, limit=settings.graph_retrieval_top_k
+            )
+
+            if graph_chunks:
+                # Convert graph chunks to dict format for fusion
+                graph_chunk_dicts = [
+                    {
+                        "id": gc.id,
+                        "text": gc.text,
+                        "score": gc.score,
+                        "metadata": gc.metadata,
+                    }
+                    for gc in graph_chunks
+                ]
+
+                # Fuse vector results with graph results
+                chunks_before_fusion = len(chunks)
+                chunks = reciprocal_rank_fusion(
+                    chunks,
+                    graph_chunk_dicts,
+                    k=settings.hybrid_rrf_k,
+                    dense_weight=settings.vector_retrieval_weight,
+                    sparse_weight=settings.graph_retrieval_weight,
+                )
+
+                graph_latency_ms = round((time.perf_counter() - graph_start) * 1000, 2)
+                graph_metadata = {
+                    "enabled": True,
+                    "entities_found": list(
+                        {
+                            ent
+                            for gc in graph_chunks
+                            for ent in gc.metadata.get("graph_entities", [])
+                        }
+                    ),
+                    "graph_chunks_retrieved": len(graph_chunks),
+                    "vector_chunks": chunks_before_fusion,
+                    "fused_chunks": len(chunks),
+                    "latency_ms": graph_latency_ms,
+                }
+
+                LOGGER.info(
+                    "Graph retrieval: %d graph + %d vector → %d fused (latency=%.2fms)",
+                    len(graph_chunks),
+                    chunks_before_fusion,
+                    len(chunks),
+                    graph_latency_ms,
+                )
+            else:
+                graph_metadata = {"enabled": True, "entities_found": [], "graph_chunks_retrieved": 0}
+                LOGGER.debug("Graph retrieval returned no results")
+
+        except Exception as exc:
+            LOGGER.warning("Graph retrieval failed (non-fatal): %s", exc)
+            graph_metadata = {"enabled": True, "error": str(exc)}
+
     # Apply diversity filtering if enabled (MMR)
     diversity_metadata: Dict[str, Any] = {}
     if settings.mmr_enabled and chunks:
@@ -365,6 +432,10 @@ def run_query_pipeline(
         "snippets": chunks,
         "classification_metadata": classification_metadata,
     }
+
+    # Add graph retrieval metadata
+    if graph_metadata:
+        response["graph_metadata"] = graph_metadata
 
     # Add diversity metadata in debug mode
     if settings.debug and diversity_metadata:
